@@ -81,7 +81,8 @@ Consistency is for the model as much as for us. Pick the existing word, don't co
 # Error handling
 
 - **No empty `catch`**: Either handle errors meaningfully or let them propagate.
-- **Error Sanitization in UI**: Never display raw runtime, stack trace, or compiler error strings directly in user-facing toasts or banners. Surface safe, user-friendly messages.
+- **Strict User-Friendly Error Mapping**: Never forward or display raw backend `error.message` strings, `str(exc)` payloads, stack traces, or HTTP/compiler internals in user-facing UI, toasts, or alerts. All API and transport errors must resolve through `src/lib/errors.ts` (`ERROR_MESSAGES` by `AppErrorCode` + `HTTP_STATUS_MESSAGES` by HTTP status) via `getSafeErrorMessage`.
+- **No Technical Jargon or Internal IDs in UI**: Never show developer/infrastructure terms (`S3`, `CORS`, `JWT`, `PEM`, `XHR`, `webhook`, `installation_id`) or raw internal database UUIDs/IDs (`fileId`, `repositoryId`, truncated hex IDs) in end-user copy or fallbacks unless the user explicitly asked for an ID field. Always render human labels (`"Attached document"`, `"Connected repository"`).
 
 # Architecture: Where things live
 
@@ -163,3 +164,4 @@ This section is a failure log, not a wishlist. Every line below exists because i
 - Using `any`, `as any`, or lint-disable comments created brittle code. Use strict inferences and proper library types instead.
 - Self-closing Base UI `<SelectValue />` printed raw enum values instead of display labels. Always pass formatted text or a label lookup inside `<SelectValue>...</SelectValue>`.
 - Static `SidebarHeader` vertical alignment broke because shadcn's `SidebarHeader` defaults to `flex-col`. Always add `flex-row` when centering items horizontally/vertically on one row.
+- Forwarding raw backend error messages and infrastructure terms (`S3`, `CORS`, `private key`, `installation_id`, raw UUIDs) leaked implementation details into user alerts. Always map errors on the client via `AppErrorCode` / HTTP status codes in `src/lib/errors.ts` and keep copy strictly non-technical and ID-free.

@@ -24,7 +24,7 @@ export function GitHubCallbackPage() {
 
   const [asyncError, setAsyncError] = useState<string | null>(null);
   const errorMessage = !isValidId
-    ? "Missing valid installation_id in GitHub callback."
+    ? "This GitHub installation link is invalid or incomplete. Please try connecting again."
     : asyncError;
 
   useEffect(() => {

@@ -253,9 +253,7 @@ export function CircularsPage() {
                           <span className="truncate">{circular.file.filename}</span>
                         </Button>
                       ) : (
-                        <span className="font-mono text-[11px] text-muted-foreground">
-                          {circular.fileId.slice(0, 8)}
-                        </span>
+                        <span className="text-xs text-muted-foreground">Attached document</span>
                       )}
                     </TableCell>
                     <TableCell className="py-2.5">

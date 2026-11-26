@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { env } from "@/lib/env";
+import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
 import {
   circularSchema,
   type Circular,
@@ -66,30 +67,25 @@ export function createApiClient(getToken: TokenGetter) {
       });
     } catch {
       throw new ApiError(
-        "Unable to reach the server. Check your internet connection and try again.",
-        "network_error",
+        ERROR_MESSAGES[AppErrorCode.NETWORK_ERROR] ??
+          "Unable to complete the request right now. Check your internet connection and try again.",
+        AppErrorCode.NETWORK_ERROR,
         0,
       );
     }
 
     if (!response.ok) {
-      let message =
-        response.status === 401 || response.status === 403
-          ? "You do not have permission to perform this action."
-          : response.status >= 500
-            ? "Service is temporarily unavailable. Please try again shortly."
-            : "Request could not be completed. Please try again.";
-      let code = "request_failed";
+      let code: string = AppErrorCode.REQUEST_FAILED;
       try {
         const parsed = errorEnvelopeSchema.safeParse(await response.json());
         if (parsed.success) {
-          message = parsed.data.error.message;
           code = parsed.data.error.code;
         }
       } catch {
-        // Fallback to safe generic message
+        // Fallback to HTTP status mapping
       }
-      throw new ApiError(message, code, response.status);
+      const safeMessage = resolveSafeErrorMessage(code, response.status);
+      throw new ApiError(safeMessage, code, response.status);
     }
 
     if (response.status === 204) {
@@ -262,33 +258,21 @@ export function createApiClient(getToken: TokenGetter) {
   };
 }
 
+function buildSafeApiError(code: string, status: number): ApiError {
+  return new ApiError(resolveSafeErrorMessage(code, status), code, status);
+}
+
 function mapUploadStatusError(status: number): ApiError {
   if (status === 403) {
-    return new ApiError(
-      "Your upload session expired or could not be authorized. Please try uploading again.",
-      "upload_forbidden",
-      status,
-    );
+    return buildSafeApiError(AppErrorCode.UPLOAD_FORBIDDEN, status);
   }
   if (status === 413) {
-    return new ApiError(
-      "This file exceeds the maximum allowed size. Please upload a smaller document.",
-      "file_too_large",
-      status,
-    );
+    return buildSafeApiError(AppErrorCode.FILE_TOO_LARGE, status);
   }
   if (status >= 500) {
-    return new ApiError(
-      "Document storage is temporarily unavailable. Please try again in a moment.",
-      "storage_unavailable",
-      status,
-    );
+    return buildSafeApiError(AppErrorCode.STORAGE_UNAVAILABLE, status);
   }
-  return new ApiError(
-    "Could not finish uploading the file. Please try again.",
-    "upload_failed",
-    status,
-  );
+  return buildSafeApiError(AppErrorCode.UPLOAD_FAILED, status);
 }
 
 export function uploadFileToPresignedUrl(
@@ -318,27 +302,15 @@ export function uploadFileToPresignedUrl(
     };
 
     xhr.onerror = () => {
-      reject(
-        new ApiError(
-          "Unable to upload the file right now. Check your internet connection and try again.",
-          "network_error",
-          0,
-        ),
-      );
+      reject(buildSafeApiError(AppErrorCode.NETWORK_ERROR, 0));
     };
 
     xhr.ontimeout = () => {
-      reject(
-        new ApiError(
-          "The upload took too long and timed out. Please check your connection and try again.",
-          "upload_timeout",
-          0,
-        ),
-      );
+      reject(buildSafeApiError(AppErrorCode.UPLOAD_TIMEOUT, 0));
     };
 
     xhr.onabort = () => {
-      reject(new ApiError("The file upload was cancelled.", "upload_aborted", 0));
+      reject(buildSafeApiError(AppErrorCode.UPLOAD_ABORTED, 0));
     };
 
     xhr.send(file);

@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api";
+import { resolveSafeErrorMessage } from "@/lib/errors";
 
 export function formatBytes(bytes: number | null | undefined): string {
   if (bytes === null || bytes === undefined || bytes < 0) {
@@ -34,7 +35,7 @@ export function getSafeErrorMessage(
   fallback = "Something went wrong. Please try again.",
 ): string {
   if (error instanceof ApiError) {
-    return error.message;
+    return resolveSafeErrorMessage(error.code, error.status, fallback);
   }
   return fallback;
 }

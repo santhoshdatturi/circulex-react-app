@@ -216,7 +216,7 @@ export function CircularDetailPage() {
                 />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {circular.file?.filename ?? circular.fileId}
+                    {circular.file?.filename ?? "Attached document"}
                   </p>
                   <p className="font-mono text-[11px] text-muted-foreground">
                     {circular.file?.contentType ?? "application/pdf"}
@@ -283,7 +283,7 @@ export function CircularDetailPage() {
                                   className="size-3.5 text-muted-foreground"
                                   aria-hidden="true"
                                 />
-                                <span>{repo?.fullName ?? link.repositoryId}</span>
+                                <span>{repo?.fullName ?? "Connected repository"}</span>
                               </span>
                             </TableCell>
                             <TableCell className="py-2.5 font-mono text-xs text-muted-foreground">

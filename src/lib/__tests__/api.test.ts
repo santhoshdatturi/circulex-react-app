@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createApiClient, uploadFileToPresignedUrl } from "@/lib/api";
+import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
 import { getSafeErrorMessage } from "@/lib/format";
 
 interface UploadProgressLike {
@@ -167,21 +168,19 @@ describe("createApiClient network and storage errors", () => {
     expect(captured).toBeInstanceOf(ApiError);
     if (captured instanceof ApiError) {
       expect(captured.code).toBe("network_error");
-      expect(getSafeErrorMessage(captured)).toBe(
-        "Unable to reach the server. Check your internet connection and try again.",
-      );
+      expect(getSafeErrorMessage(captured)).toBe(ERROR_MESSAGES[AppErrorCode.NETWORK_ERROR]);
     }
   });
 
-  it("propagates safe backend storage_unavailable message cleanly", async () => {
+  it("maps error codes and suppresses raw backend secret-leaking messages", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
         new Response(
           JSON.stringify({
             error: {
-              code: "storage_unavailable",
-              message: "File storage is temporarily unavailable.",
+              code: "dependency_unavailable",
+              message: "GitHub App private key file was not found at /etc/secrets/key.pem",
             },
           }),
           { status: 503, headers: { "Content-Type": "application/json" } },
@@ -192,15 +191,25 @@ describe("createApiClient network and storage errors", () => {
 
     let captured: unknown;
     try {
-      await api.createUploadUrl({
-        filename: "policy.pdf",
-        mimeType: "application/pdf",
-      });
+      await api.getGitHubInstallUrl();
     } catch (err) {
       captured = err;
     }
 
     expect(captured).toBeInstanceOf(ApiError);
-    expect(getSafeErrorMessage(captured)).toBe("File storage is temporarily unavailable.");
+    expect(getSafeErrorMessage(captured)).toBe(ERROR_MESSAGES[AppErrorCode.DEPENDENCY_UNAVAILABLE]);
+    expect(getSafeErrorMessage(captured)).not.toMatch(/private key|pem|secrets/i);
+  });
+
+  it("maps unknown backend codes via HTTP status codes cleanly", () => {
+    expect(resolveSafeErrorMessage("unmapped_code", 403)).toBe(
+      ERROR_MESSAGES[AppErrorCode.FORBIDDEN],
+    );
+    expect(resolveSafeErrorMessage("unmapped_code", 404)).toBe(
+      ERROR_MESSAGES[AppErrorCode.NOT_FOUND],
+    );
+    expect(resolveSafeErrorMessage("unmapped_code", 502)).toBe(
+      ERROR_MESSAGES[AppErrorCode.EXTERNAL_SERVICE_FAILED],
+    );
   });
 });
