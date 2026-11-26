@@ -1,0 +1,447 @@
+import { useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  Loader2Icon,
+  PencilIcon,
+  Trash2Icon,
+} from "lucide-react";
+import { Controller, useForm } from "react-hook-form";
+import { useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { AppShell } from "@/components/app-shell";
+import { StatusBadge } from "@/components/status-badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import { useApi } from "@/hooks/use-api";
+import { useTeamRole } from "@/hooks/use-team-role";
+import { formatBytes, getSafeErrorMessage } from "@/lib/format";
+import { circularFormSchema, type CircularFormValues } from "@/lib/validations/circular";
+
+export function CircularDetailPage() {
+  const { circularId = "" } = useParams();
+  const navigate = useNavigate();
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const { canEditCirculars } = useTeamRole();
+
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const {
+    data: circular,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: ["circulars", "detail", circularId],
+    queryFn: () => api.getCircular(circularId),
+    enabled: Boolean(circularId),
+  });
+
+  const { data: connectedRepos = [] } = useQuery({
+    queryKey: ["github", "repositories"],
+    queryFn: () => api.listConnectedRepositories(),
+  });
+
+  const repoById = useMemo(
+    () => new Map(connectedRepos.map((repo) => [repo.id, repo])),
+    [connectedRepos],
+  );
+
+  const form = useForm<CircularFormValues>({
+    resolver: zodResolver(circularFormSchema),
+    defaultValues: {
+      title: "",
+      regulator: "",
+      referenceNumber: "",
+      notes: "",
+      repositoryIds: [],
+    },
+  });
+
+  useEffect(() => {
+    if (circular && editOpen) {
+      form.reset({
+        title: circular.title,
+        regulator: circular.regulator ?? "",
+        referenceNumber: circular.referenceNumber ?? "",
+        notes: circular.notes ?? "",
+        repositoryIds: circular.repositories.map((link) => link.repositoryId),
+      });
+    }
+  }, [circular, editOpen, form]);
+
+  const updateMutation = useMutation({
+    mutationFn: (values: CircularFormValues) => api.updateCircular(circularId, values),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["circulars"] });
+      toast.success("Circular updated");
+      setEditOpen(false);
+    },
+    onError: (err) => {
+      toast.error(getSafeErrorMessage(err, "Failed to update circular."));
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteCircular(circularId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["circulars"] });
+      toast.success("Circular deleted");
+      void navigate("/circulars", { replace: true });
+    },
+    onError: (err) => {
+      toast.error(getSafeErrorMessage(err, "Failed to delete circular."));
+    },
+  });
+
+  async function handleDownload() {
+    if (!circular) {
+      return;
+    }
+    try {
+      const { downloadUrl } = await api.getDownloadUrl(circular.fileId);
+      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast.error(getSafeErrorMessage(err, "Could not generate download link."));
+    }
+  }
+
+  return (
+    <AppShell
+      crumbs={[{ label: "Circulars", to: "/circulars" }, { label: circular?.title ?? "Detail" }]}
+      actions={
+        circular && canEditCirculars ? (
+          <>
+            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+              <PencilIcon className="size-3.5" aria-hidden="true" />
+              <span>Edit</span>
+            </Button>
+            <Button variant="destructive" size="sm" onClick={() => setDeleteOpen(true)}>
+              <Trash2Icon className="size-3.5" aria-hidden="true" />
+              <span>Delete</span>
+            </Button>
+          </>
+        ) : null
+      }
+    >
+      {isLoading ? (
+        <div className="grid gap-6">
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <Skeleton className="h-5 w-20 rounded-md" />
+              <Skeleton className="h-5 w-14 rounded-md" />
+            </div>
+            <Skeleton className="h-7 w-72 rounded-md" />
+          </div>
+          <Skeleton className="h-28 w-full rounded-xl border border-border" />
+          <Skeleton className="h-44 w-full rounded-xl border border-border" />
+        </div>
+      ) : isError || !circular ? (
+        <Card className="rounded-xl shadow-none">
+          <CardContent className="py-10 text-center text-xs text-destructive">
+            {getSafeErrorMessage(error, "Circular could not be loaded.")}
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid min-w-0 gap-6">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusBadge status={circular.status} />
+              {circular.regulator ? (
+                <Badge variant="outline" className="rounded-md font-mono text-[11px]">
+                  {circular.regulator}
+                </Badge>
+              ) : null}
+              {circular.referenceNumber ? (
+                <span className="font-mono text-xs text-muted-foreground">
+                  {circular.referenceNumber}
+                </span>
+              ) : null}
+            </div>
+            <h1 className="font-sans text-xl font-bold tracking-tight">{circular.title}</h1>
+            {circular.notes ? (
+              <p className="text-sm leading-relaxed text-muted-foreground">{circular.notes}</p>
+            ) : null}
+          </div>
+
+          <Card className="rounded-xl shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium">Source document</CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <FileTextIcon
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {circular.file?.filename ?? circular.fileId}
+                  </p>
+                  <p className="font-mono text-[11px] text-muted-foreground">
+                    {circular.file?.contentType ?? "application/pdf"}
+                    {circular.file?.sizeBytes != null
+                      ? ` • ${formatBytes(circular.file.sizeBytes)}`
+                      : ""}
+                  </p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" onClick={handleDownload}>
+                <DownloadIcon className="size-3.5" aria-hidden="true" />
+                <span>Download</span>
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="rounded-xl shadow-none">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium">
+                Target repositories & pull requests
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {circular.repositories.length === 0 ? (
+                <p className="py-4 text-xs text-muted-foreground">
+                  No target repositories assigned yet. Edit this circular to link one or more bank
+                  repositories.
+                </p>
+              ) : (
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Target repositories table"
+                  className="overflow-x-auto rounded-md border border-border"
+                >
+                  <Table>
+                    <TableCaption className="sr-only">
+                      Target repositories and pull request status
+                    </TableCaption>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead scope="col" className="h-9 text-xs">
+                          Repository
+                        </TableHead>
+                        <TableHead scope="col" className="h-9 text-xs">
+                          Branch
+                        </TableHead>
+                        <TableHead scope="col" className="h-9 text-xs">
+                          Status
+                        </TableHead>
+                        <TableHead scope="col" className="h-9 text-right text-xs">
+                          Pull Request
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
+                      {circular.repositories.map((link) => {
+                        const repo = repoById.get(link.repositoryId);
+                        return (
+                          <TableRow key={link.id}>
+                            <TableCell className="py-2.5 font-mono text-xs">
+                              <span className="inline-flex items-center gap-1.5">
+                                <GitBranchIcon
+                                  className="size-3.5 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span>{repo?.fullName ?? link.repositoryId}</span>
+                              </span>
+                            </TableCell>
+                            <TableCell className="py-2.5 font-mono text-xs text-muted-foreground">
+                              {link.branchName ?? "Pending"}
+                            </TableCell>
+                            <TableCell className="py-2.5">
+                              <StatusBadge status={link.status} />
+                            </TableCell>
+                            <TableCell className="py-2.5 text-right">
+                              {link.prUrl ? (
+                                <a
+                                  href={link.prUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground hover:underline"
+                                >
+                                  <span>{link.prNumber ? `#${link.prNumber}` : "View PR"}</span>
+                                  <ExternalLinkIcon className="size-3" aria-hidden="true" />
+                                </a>
+                              ) : (
+                                <span className="font-mono text-xs text-muted-foreground">
+                                  None
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-base font-semibold tracking-tight">
+              Edit circular
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Update regulatory metadata or modify target repositories.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={form.handleSubmit((values) => updateMutation.mutate(values))}
+            className="grid gap-4"
+          >
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-title">Title</Label>
+              <Input id="edit-title" {...form.register("title")} />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-regulator">Regulator</Label>
+                <Input id="edit-regulator" {...form.register("regulator")} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="edit-ref">Reference number</Label>
+                <Input
+                  id="edit-ref"
+                  className="font-mono text-xs"
+                  {...form.register("referenceNumber")}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-notes">Notes</Label>
+              <Textarea id="edit-notes" rows={3} {...form.register("notes")} />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label>Target repositories</Label>
+              {connectedRepos.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No connected repositories available.
+                </p>
+              ) : (
+                <Controller
+                  control={form.control}
+                  name="repositoryIds"
+                  render={({ field }) => (
+                    <ScrollArea className="max-h-36 rounded-md border border-border p-2">
+                      <div className="grid gap-1.5">
+                        {connectedRepos.map((repo) => {
+                          const checked = field.value.includes(repo.id);
+                          return (
+                            <Label
+                              key={repo.id}
+                              htmlFor={`edit-repo-${repo.id}`}
+                              className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-normal hover:bg-muted/50"
+                            >
+                              <Checkbox
+                                id={`edit-repo-${repo.id}`}
+                                checked={checked}
+                                onCheckedChange={(next) => {
+                                  if (next === true) {
+                                    field.onChange([...field.value, repo.id]);
+                                  } else {
+                                    field.onChange(field.value.filter((id) => id !== repo.id));
+                                  }
+                                }}
+                              />
+                              <span className="truncate font-mono text-xs">{repo.fullName}</span>
+                            </Label>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
+                  )}
+                />
+              )}
+            </div>
+
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={updateMutation.isPending}>
+                {updateMutation.isPending ? (
+                  <>
+                    <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
+                    <span>Saving</span>
+                  </>
+                ) : (
+                  <span>Save changes</span>
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete regulatory circular</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the circular record and deletes its uploaded document.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate()}
+            >
+              {deleteMutation.isPending ? "Deleting" : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </AppShell>
+  );
+}

@@ -1,32 +1,98 @@
-# React + TypeScript + Vite
+# Circulex Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Linear-style web workspace for managing regulatory circulars, team access, connected bank repositories, and automated compliance workflows.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Runtime & Build**: [Vite+](https://viteplus.dev/) (`vp`), React 19, TypeScript (strict)
+- **Styling & UI**: Tailwind CSS v4, [shadcn/ui](https://ui.shadcn.com/) (`base-luma` on `@base-ui/react`), Lucide icons
+- **Authentication & Teams**: Clerk (`@clerk/react` + `@clerk/themes` `shadcn` theme + custom `Team` localization)
+- **Routing & State**: React Router, TanStack Query, React Hook Form, Zod
 
-## React Compiler
+## Prerequisites
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- [Bun](https://bun.sh/) (`>= 1.4.5`)
+- Running instance of `circulex-backend`
+- Clerk application with Organizations enabled and custom roles (`org:admin`, `org:analyst`, `org:reviewer`, `org:member`)
 
-## Expanding the Oxlint configuration
+## Getting Started
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+1. **Install dependencies**
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+   ```bash
+   bun install
+   ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+2. **Configure environment**
+
+   Copy `.env.example` to `.env`:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Update `.env` to match your Clerk project and backend API prefix (e.g. `http://localhost:8000/v1` or `http://localhost:8000/api/v1` matching `API_V1_STR` in `circulex-backend`):
+
+   ```env
+   VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
+   VITE_API_BASE_URL=http://localhost:8000/v1
+   ```
+
+3. **Start the dev server**
+
+   ```bash
+   bun run dev
+   ```
+
+## Scripts
+
+| Command                                           | Description                                                                      |
+| ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `bun run dev`                                     | Start Vite+ development server                                                   |
+| `bun run build`                                   | Type-check (`tsc -b`) and create production build in `dist/`                     |
+| `bun run check`                                   | Run Oxfmt format check and Oxlint type-aware checks                              |
+| `bunx vp test run`                                | Run Vitest unit tests                                                            |
+| `bun run generate:logo` / `npm run generate:logo` | Interactive Circulex SVG/PNG/ICO/Apple icon generator (outputs to `.generated/`) |
+
+## Application Flows
+
+- **`/`**: Shows Clerk `<SignIn />` when signed out, `<OrganizationList hidePersonal />` until a team is selected, and redirects straight to `/circulars` once authenticated with an active team.
+- **`/circulars` & `/circulars/:circularId`**: Search, filter by workflow status, upload regulatory PDFs/documents via presigned URLs targeting selected connected repositories, edit metadata, download documents, and inspect per-repository pull request progress.
+- **`/repositories` & `/github/callback`**: Install and connect the Circulex GitHub App (`org:admin`), browse accessible installation repositories, connect target repos, and update base branches.
+- **Sidebar Team & User Controls**: Uses Clerk's `<OrganizationSwitcher hidePersonal />` (including team creation and member/role management) and `<UserButton />` alongside a 3-state (`system` / `light` / `dark`) theme toggle.
+
+  Copy `.env.example` to `.env`:
+
+  ```bash
+  cp .env.example .env
+  ```
+
+  Update `.env` to match your Clerk project and backend API prefix (e.g. `http://localhost:8000/v1` or `http://localhost:8000/api/v1` matching `API_V1_STR` in `circulex-backend`):
+
+  ```env
+  VITE_CLERK_PUBLISHABLE_KEY=pk_test_...
+  VITE_API_BASE_URL=http://localhost:8000/v1
+  ```
+
+3. **Start the dev server**
+
+   ```bash
+   bun run dev
+   ```
+
+## Scripts
+
+| Command                                           | Description                                                                      |
+| ------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `bun run dev`                                     | Start Vite+ development server                                                   |
+| `bun run build`                                   | Type-check (`tsc -b`) and create production build in `dist/`                     |
+| `bun run check`                                   | Run Oxfmt format check and Oxlint type-aware checks                              |
+| `bunx vp test run`                                | Run Vitest unit tests                                                            |
+| `bun run generate:logo` / `npm run generate:logo` | Interactive Circulex SVG/PNG/ICO/Apple icon generator (outputs to `.generated/`) |
+
+## Application Flows
+
+- **`/`**: Shows Clerk `<SignIn />` when signed out, `<OrganizationList hidePersonal />` until a team is selected, and redirects straight to `/circulars` once authenticated with an active team.
+- **`/circulars` & `/circulars/:circularId`**: Search, filter by workflow status, upload regulatory PDFs/documents via presigned URLs targeting selected connected repositories, edit metadata, download documents, and inspect per-repository pull request progress.
+- **`/repositories` & `/github/callback`**: Install and connect the Circulex GitHub App (`org:admin`), browse accessible installation repositories, connect target repos, and update base branches.
+- **Sidebar Team & User Controls**: Uses Clerk's `<OrganizationSwitcher hidePersonal />` (including team creation and member/role management) and `<UserButton />` alongside a 3-state (`system` / `light` / `dark`) theme toggle.
