@@ -19,6 +19,7 @@ export function GitHubCallbackPage() {
 
   const rawId = searchParams.get("installation_id");
   const state = searchParams.get("state");
+  const code = searchParams.get("code");
   const parsedId = rawId ? Number.parseInt(rawId, 10) : Number.NaN;
   const isValidId = Number.isFinite(parsedId) && parsedId > 0;
 
@@ -38,6 +39,7 @@ export function GitHubCallbackPage() {
         await api.completeGitHubCallback({
           githubInstallationId: parsedId,
           state,
+          code,
         });
         await queryClient.invalidateQueries({ queryKey: ["github"] });
         toast.success("GitHub App connected");
@@ -46,7 +48,7 @@ export function GitHubCallbackPage() {
         setAsyncError(getSafeErrorMessage(err, "Could not complete GitHub App installation."));
       }
     })();
-  }, [api, isValidId, navigate, parsedId, queryClient, state]);
+  }, [api, code, isValidId, navigate, parsedId, queryClient, state]);
 
   return (
     <AppShell

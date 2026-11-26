@@ -190,12 +190,14 @@ export function createApiClient(getToken: TokenGetter) {
     completeGitHubCallback(payload: {
       githubInstallationId: number;
       state?: string | null;
+      code?: string | null;
     }): Promise<GitHubInstallation> {
       return request("/github/installations/callback", {
         method: "POST",
         body: JSON.stringify({
           github_installation_id: payload.githubInstallationId,
           state: payload.state ?? null,
+          code: payload.code ?? null,
         }),
         schema: githubInstallationSchema,
       });
