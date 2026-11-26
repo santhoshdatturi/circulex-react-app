@@ -1,5 +1,7 @@
+import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, lazyPlugins } from "vite-plus";
+import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -29,6 +31,19 @@ export default defineConfig({
         specifier: "vite-plus/oxlint-plugin",
       },
     ],
+    overrides: [
+      {
+        files: ["src/components/ui/**"],
+        rules: {
+          "react/only-export-components": "off",
+        },
+      },
+    ],
   },
-  plugins: lazyPlugins(() => [react()]),
+  plugins: lazyPlugins(() => [react(), tailwindcss()]),
+  resolve: {
+    alias: {
+      "@": path.resolve(import.meta.dirname, "./src"),
+    },
+  },
 });
