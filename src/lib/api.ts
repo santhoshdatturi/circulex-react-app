@@ -16,11 +16,9 @@ import {
 } from "@/lib/validations/file";
 import {
   connectedRepositorySchema,
-  githubAvailableRepoSchema,
   githubInstallationSchema,
   githubInstallUrlSchema,
   type ConnectedRepository,
-  type GitHubAvailableRepo,
   type GitHubInstallation,
 } from "@/lib/validations/github";
 
@@ -209,29 +207,16 @@ export function createApiClient(getToken: TokenGetter) {
       });
     },
 
-    listAvailableRepositories(installationId: string): Promise<GitHubAvailableRepo[]> {
-      return request(`/github/installations/${installationId}/available-repositories`, {
-        schema: z.array(githubAvailableRepoSchema),
+    syncGitHubInstallation(installationId: string): Promise<ConnectedRepository[]> {
+      return request(`/github/installations/${installationId}/sync`, {
+        method: "POST",
+        schema: z.array(connectedRepositorySchema),
       });
     },
 
     disconnectGitHubInstallation(installationId: string): Promise<void> {
       return request<void>(`/github/installations/${installationId}`, {
         method: "DELETE",
-      });
-    },
-
-    connectRepository(payload: {
-      installationId: string;
-      githubRepoId: number;
-    }): Promise<ConnectedRepository> {
-      return request("/github/repositories", {
-        method: "POST",
-        body: JSON.stringify({
-          installation_id: payload.installationId,
-          github_repo_id: payload.githubRepoId,
-        }),
-        schema: connectedRepositorySchema,
       });
     },
 
@@ -249,12 +234,6 @@ export function createApiClient(getToken: TokenGetter) {
         method: "PATCH",
         body: JSON.stringify({ default_branch: payload.defaultBranch }),
         schema: connectedRepositorySchema,
-      });
-    },
-
-    disconnectRepository(repositoryId: string): Promise<void> {
-      return request<void>(`/github/repositories/${repositoryId}`, {
-        method: "DELETE",
       });
     },
   };

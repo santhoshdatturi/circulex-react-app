@@ -37,25 +37,6 @@ export const githubInstallUrlSchema = z
     installUrl: raw.install_url,
   }));
 
-export const githubAvailableRepoSchema = z
-  .object({
-    github_repo_id: z.number(),
-    full_name: z.string(),
-    default_branch: z.string(),
-    private: z.boolean(),
-    html_url: z.string().nullable(),
-    already_connected: z.boolean(),
-  })
-  .transform((raw) => ({
-    githubRepoId: raw.github_repo_id,
-    fullName: raw.full_name,
-    defaultBranch: raw.default_branch,
-    isPrivate: raw.private,
-    htmlUrl: raw.html_url,
-    alreadyConnected: raw.already_connected,
-  }));
-export type GitHubAvailableRepo = z.infer<typeof githubAvailableRepoSchema>;
-
 export const connectedRepositorySchema = z
   .object({
     id: z.string(),

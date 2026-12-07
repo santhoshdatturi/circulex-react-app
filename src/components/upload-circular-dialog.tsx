@@ -316,10 +316,10 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
               </span>
             </div>
             {reposLoading ? (
-              <p className="text-xs text-muted-foreground">Loading connected repositories</p>
+              <p className="text-xs text-muted-foreground">Loading repositories</p>
             ) : repositories.length === 0 ? (
               <p className="rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                No repositories connected yet. You can still upload and assign repositories later.
+                No repositories installed yet. You can still upload and assign repositories later.
               </p>
             ) : (
               <Controller
