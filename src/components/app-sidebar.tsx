@@ -1,5 +1,5 @@
 import { OrganizationSwitcher, UserButton } from "@clerk/react";
-import { FileTextIcon, GitBranchIcon } from "lucide-react";
+import { FileTextIcon, GitBranchIcon, PlugIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { BrandLogo } from "@/components/brand-logo";
 import { BrandWordmark } from "@/components/brand-wordmark";
@@ -32,6 +32,12 @@ const NAV_ITEMS = [
     to: "/repositories",
     icon: GitBranchIcon,
     matchPrefix: "/repositories",
+  },
+  {
+    title: "MCP Servers",
+    to: "/mcp-servers",
+    icon: PlugIcon,
+    matchPrefix: "/mcp-servers",
   },
 ] as const;
 

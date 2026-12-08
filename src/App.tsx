@@ -8,6 +8,7 @@ import { AuthPage } from "@/pages/auth-page";
 import { CircularDetailPage } from "@/pages/circular-detail-page";
 import { CircularsPage } from "@/pages/circulars-page";
 import { GitHubCallbackPage } from "@/pages/github-callback-page";
+import { McpServersPage } from "@/pages/mcp-servers-page";
 import { RepositoriesPage } from "@/pages/repositories-page";
 import { TeamOnboardingPage } from "@/pages/team-onboarding-page";
 
@@ -64,6 +65,7 @@ function App() {
         <Route path="/circulars" element={<CircularsPage />} />
         <Route path="/circulars/:circularId" element={<CircularDetailPage />} />
         <Route path="/repositories" element={<RepositoriesPage />} />
+        <Route path="/mcp-servers" element={<McpServersPage />} />
         <Route path="/github/callback" element={<GitHubCallbackPage />} />
         <Route path="*" element={<Navigate to="/circulars" replace />} />
       </Route>

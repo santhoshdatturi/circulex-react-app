@@ -212,4 +212,54 @@ describe("createApiClient network and storage errors", () => {
       ERROR_MESSAGES[AppErrorCode.EXTERNAL_SERVICE_FAILED],
     );
   });
+
+  it("maps MCP error codes cleanly and validates MCP test response", async () => {
+    expect(resolveSafeErrorMessage(AppErrorCode.MCP_UNSAFE_URL)).toBe(
+      ERROR_MESSAGES[AppErrorCode.MCP_UNSAFE_URL],
+    );
+    expect(resolveSafeErrorMessage(AppErrorCode.MCP_AUTH_FAILED)).toBe(
+      ERROR_MESSAGES[AppErrorCode.MCP_AUTH_FAILED],
+    );
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            server: {
+              id: "srv-1",
+              team_id: "org-1",
+              created_by_id: "usr-1",
+              name: "Core Banking MCP",
+              url: "https://mcp.bank.example.com/mcp",
+              transport: "streamable_http",
+              auth_type: "oauth_client_credentials",
+              auth_metadata: {
+                token_url: "https://auth.bank.example.com/oauth/token",
+                client_id: "circulex-ec2",
+                secret_hint: "••••7890",
+              },
+              is_active: true,
+              status: "connected",
+              last_error_code: null,
+              last_tested_at: "2026-12-08T07:00:00Z",
+              created_at: "2026-12-08T06:55:00Z",
+              updated_at: "2026-12-08T07:00:00Z",
+            },
+            server_name: "bank-core-mcp",
+            server_version: "1.2.0",
+            tools: [{ name: "list_policies", description: "List compliance rules" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    const api = createApiClient(async () => "token");
+    const result = await api.testMcpServer("srv-1");
+    expect(result.server.status).toBe("connected");
+    expect(result.server.authMetadata.secretHint).toBe("••••7890");
+    expect(result.serverName).toBe("bank-core-mcp");
+    expect(result.tools).toEqual([{ name: "list_policies", description: "List compliance rules" }]);
+  });
 });

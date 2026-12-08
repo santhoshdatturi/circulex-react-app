@@ -21,6 +21,14 @@ import {
   type ConnectedRepository,
   type GitHubInstallation,
 } from "@/lib/validations/github";
+import {
+  mcpServerSchema,
+  mcpServerTestResponseSchema,
+  type McpAuthType,
+  type McpServer,
+  type McpServerTestResponse,
+  type McpTransport,
+} from "@/lib/validations/mcp";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -234,6 +242,124 @@ export function createApiClient(getToken: TokenGetter) {
         method: "PATCH",
         body: JSON.stringify({ default_branch: payload.defaultBranch }),
         schema: connectedRepositorySchema,
+      });
+    },
+
+    listMcpServers(): Promise<McpServer[]> {
+      return request("/mcp-servers", {
+        schema: z.array(mcpServerSchema),
+      });
+    },
+
+    createMcpServer(payload: {
+      name?: string;
+      url: string;
+      transport?: McpTransport;
+      authType: McpAuthType;
+      isActive?: boolean;
+      authConfig?: {
+        token?: string;
+        headerName?: string;
+        apiKey?: string;
+        tokenUrl?: string;
+        clientId?: string;
+        clientSecret?: string;
+        scope?: string;
+        audience?: string;
+      };
+    }): Promise<McpServer> {
+      return request("/mcp-servers", {
+        method: "POST",
+        body: JSON.stringify({
+          name: payload.name || undefined,
+          url: payload.url,
+          transport: payload.transport ?? "streamable_http",
+          auth_type: payload.authType,
+          is_active: payload.isActive ?? true,
+          auth_config: payload.authConfig
+            ? {
+                token: payload.authConfig.token || undefined,
+                header_name: payload.authConfig.headerName || undefined,
+                api_key: payload.authConfig.apiKey || undefined,
+                token_url: payload.authConfig.tokenUrl || undefined,
+                client_id: payload.authConfig.clientId || undefined,
+                client_secret: payload.authConfig.clientSecret || undefined,
+                scope: payload.authConfig.scope || undefined,
+                audience: payload.authConfig.audience || undefined,
+              }
+            : undefined,
+        }),
+        schema: mcpServerSchema,
+      });
+    },
+
+    updateMcpServer(
+      serverId: string,
+      payload: {
+        name?: string;
+        url?: string;
+        authType?: McpAuthType;
+        isActive?: boolean;
+        authConfig?: {
+          token?: string;
+          headerName?: string;
+          apiKey?: string;
+          tokenUrl?: string;
+          clientId?: string;
+          clientSecret?: string;
+          scope?: string;
+          audience?: string;
+        };
+      },
+    ): Promise<McpServer> {
+      return request(`/mcp-servers/${serverId}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...(payload.name !== undefined ? { name: payload.name } : {}),
+          ...(payload.url !== undefined ? { url: payload.url } : {}),
+          ...(payload.authType !== undefined ? { auth_type: payload.authType } : {}),
+          ...(payload.isActive !== undefined ? { is_active: payload.isActive } : {}),
+          ...(payload.authConfig
+            ? {
+                auth_config: {
+                  ...(payload.authConfig.token ? { token: payload.authConfig.token } : {}),
+                  ...(payload.authConfig.headerName !== undefined
+                    ? { header_name: payload.authConfig.headerName }
+                    : {}),
+                  ...(payload.authConfig.apiKey ? { api_key: payload.authConfig.apiKey } : {}),
+                  ...(payload.authConfig.tokenUrl !== undefined
+                    ? { token_url: payload.authConfig.tokenUrl }
+                    : {}),
+                  ...(payload.authConfig.clientId !== undefined
+                    ? { client_id: payload.authConfig.clientId }
+                    : {}),
+                  ...(payload.authConfig.clientSecret
+                    ? { client_secret: payload.authConfig.clientSecret }
+                    : {}),
+                  ...(payload.authConfig.scope !== undefined
+                    ? { scope: payload.authConfig.scope }
+                    : {}),
+                  ...(payload.authConfig.audience !== undefined
+                    ? { audience: payload.authConfig.audience }
+                    : {}),
+                },
+              }
+            : {}),
+        }),
+        schema: mcpServerSchema,
+      });
+    },
+
+    testMcpServer(serverId: string): Promise<McpServerTestResponse> {
+      return request(`/mcp-servers/${serverId}/test`, {
+        method: "POST",
+        schema: mcpServerTestResponseSchema,
+      });
+    },
+
+    deleteMcpServer(serverId: string): Promise<void> {
+      return request<void>(`/mcp-servers/${serverId}`, {
+        method: "DELETE",
       });
     },
   };

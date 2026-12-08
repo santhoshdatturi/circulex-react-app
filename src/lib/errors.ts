@@ -21,6 +21,12 @@ export const AppErrorCode = {
   GITHUB_INSTALLATION_CONFLICT: "github_installation_conflict",
   REPOSITORY_NOT_FOUND: "repository_not_found",
   REPOSITORY_ALREADY_CONNECTED: "repository_already_connected",
+  MCP_SERVER_NOT_FOUND: "mcp_server_not_found",
+  MCP_SERVER_CONFLICT: "mcp_server_conflict",
+  MCP_UNSAFE_URL: "mcp_unsafe_url",
+  MCP_ENCRYPTION_UNAVAILABLE: "mcp_encryption_unavailable",
+  MCP_AUTH_FAILED: "mcp_auth_failed",
+  MCP_CONNECTION_FAILED: "mcp_connection_failed",
 
   // Infrastructure & Dependencies
   DEPENDENCY_UNAVAILABLE: "dependency_unavailable",
@@ -65,6 +71,15 @@ export const ERROR_MESSAGES: Record<KnownAppErrorCode, string> = {
     "This GitHub installation is already connected to another team.",
   [AppErrorCode.REPOSITORY_NOT_FOUND]: "The selected repository could not be found.",
   [AppErrorCode.REPOSITORY_ALREADY_CONNECTED]: "This repository is already connected to your team.",
+  [AppErrorCode.MCP_SERVER_NOT_FOUND]: "This MCP server connection could not be found.",
+  [AppErrorCode.MCP_SERVER_CONFLICT]: "An MCP server with this name already exists in your team.",
+  [AppErrorCode.MCP_UNSAFE_URL]: "Please enter a valid external HTTPS endpoint URL.",
+  [AppErrorCode.MCP_ENCRYPTION_UNAVAILABLE]:
+    "Credential storage is temporarily unavailable. Please try again shortly.",
+  [AppErrorCode.MCP_AUTH_FAILED]:
+    "Authentication with the remote MCP server failed. Check your credentials.",
+  [AppErrorCode.MCP_CONNECTION_FAILED]:
+    "Could not reach the remote MCP server. Check the endpoint URL and firewall settings.",
 
   [AppErrorCode.DEPENDENCY_UNAVAILABLE]:
     "A connected service is temporarily unavailable. Please try again shortly.",
