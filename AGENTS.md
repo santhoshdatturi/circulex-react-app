@@ -40,6 +40,10 @@ Never guess at intent. If a task leaves anything open — which component, what 
 - Do not widen scope past what was asked. Note the adjacent thing you spotted; don't fix it unprompted.
 - If you had to assume something you couldn't resolve, list it explicitly at the top of your summary.
 
+# Think end-to-end
+
+Before implementing UI, state, or API contracts, think in terms of how the feature will be used in the end and how it connects across all parts of the system — store or collect only user-owned inputs and surface dynamic external state on demand. Implement features using standardized approaches, established packages/SDKs, and project conventions and rules rather than ad-hoc custom workarounds.
+
 # The loop
 
 Every change runs through this. A task is not done until it is green.
@@ -165,3 +169,4 @@ This section is a failure log, not a wishlist. Every line below exists because i
 - Self-closing Base UI `<SelectValue />` printed raw enum values instead of display labels. Always pass formatted text or a label lookup inside `<SelectValue>...</SelectValue>`.
 - Static `SidebarHeader` vertical alignment broke because shadcn's `SidebarHeader` defaults to `flex-col`. Always add `flex-row` when centering items horizontally/vertically on one row.
 - Forwarding raw backend error messages and infrastructure terms (`S3`, `CORS`, `private key`, `installation_id`, raw UUIDs) leaked implementation details into user alerts. Always map errors on the client via `AppErrorCode` / HTTP status codes in `src/lib/errors.ts` and keep copy strictly non-technical and ID-free.
+- Designing forms or persistent state for dynamic third-party capabilities causes drift. Collect only user-owned settings and surface externally discovered state on demand per standard product usage.
