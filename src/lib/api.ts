@@ -186,6 +186,13 @@ export function createApiClient(getToken: TokenGetter) {
       return request<void>(`/circulars/${circularId}`, { method: "DELETE" });
     },
 
+    retryCircular(circularId: string): Promise<Circular> {
+      return request(`/circulars/${circularId}/retry`, {
+        method: "POST",
+        schema: circularSchema,
+      });
+    },
+
     async getGitHubInstallUrl(): Promise<string> {
       const res = await request("/github/install-url", {
         schema: githubInstallUrlSchema,

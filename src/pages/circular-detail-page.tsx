@@ -8,6 +8,7 @@ import {
   GitBranchIcon,
   Loader2Icon,
   PencilIcon,
+  RotateCcwIcon,
   Trash2Icon,
 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
@@ -134,6 +135,17 @@ export function CircularDetailPage() {
     },
   });
 
+  const retryMutation = useMutation({
+    mutationFn: () => api.retryCircular(circularId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["circulars"] });
+      toast.success("Circular processing restarted");
+    },
+    onError: (err) => {
+      toast.error(getSafeErrorMessage(err, "Failed to restart circular processing."));
+    },
+  });
+
   async function handleDownload() {
     if (!circular) {
       return;
@@ -152,6 +164,20 @@ export function CircularDetailPage() {
       actions={
         circular && canEditCirculars ? (
           <>
+            {circular.status === "failed" ? (
+              <Button
+                size="sm"
+                disabled={retryMutation.isPending}
+                onClick={() => retryMutation.mutate()}
+              >
+                {retryMutation.isPending ? (
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <RotateCcwIcon className="size-3.5" aria-hidden="true" />
+                )}
+                <span>{retryMutation.isPending ? "Retrying" : "Retry"}</span>
+              </Button>
+            ) : null}
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <PencilIcon className="size-3.5" aria-hidden="true" />
               <span>Edit</span>
