@@ -33,6 +33,7 @@ const STATUS_TABS: ReadonlyArray<{ value: FilterValue; label: string }> = [
   { value: "uploaded", label: "Uploaded" },
   { value: "queued", label: "Queued" },
   { value: "processing", label: "Processing" },
+  { value: "awaiting_review", label: "Awaiting review" },
   { value: "pr_open", label: "PR Open" },
   { value: "merged", label: "Merged" },
   { value: "failed", label: "Failed" },

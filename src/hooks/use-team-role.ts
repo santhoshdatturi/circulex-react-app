@@ -25,5 +25,6 @@ export function useTeamRole() {
     role,
     isAdmin: role === "org:admin",
     canEditCirculars: role === "org:admin" || role === "org:analyst",
+    canReviewProposals: role === "org:admin" || role === "org:reviewer",
   };
 }

@@ -3,9 +3,13 @@ import { env } from "@/lib/env";
 import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
 import {
   circularSchema,
+  complianceReportSchema,
+  parameterProposalSchema,
   type Circular,
   type CircularFormValues,
   type CircularStatus,
+  type ComplianceReport,
+  type ParameterProposal,
 } from "@/lib/validations/circular";
 import {
   downloadUrlResponseSchema,
@@ -191,6 +195,65 @@ export function createApiClient(getToken: TokenGetter) {
         method: "POST",
         schema: circularSchema,
       });
+    },
+
+    getCircularReport(circularId: string): Promise<ComplianceReport> {
+      return request(`/circulars/${circularId}/report`, {
+        schema: complianceReportSchema,
+      });
+    },
+
+    submitParameterProposal(
+      circularId: string,
+      proposalId: string,
+      payload: { proposedValue?: string; note?: string },
+    ): Promise<ParameterProposal> {
+      return request(
+        `/circulars/${circularId}/parameter-proposals/${encodeURIComponent(proposalId)}/submit`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            proposed_value: payload.proposedValue ?? null,
+            note: payload.note ?? null,
+          }),
+          schema: parameterProposalSchema,
+        },
+      );
+    },
+
+    decideParameterProposal(
+      circularId: string,
+      proposalId: string,
+      payload: { decision: "approve" | "reject"; note?: string },
+    ): Promise<ParameterProposal> {
+      return request(
+        `/circulars/${circularId}/parameter-proposals/${encodeURIComponent(proposalId)}/decide`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            decision: payload.decision,
+            note: payload.note ?? null,
+          }),
+          schema: parameterProposalSchema,
+        },
+      );
+    },
+
+    applyParameterProposal(
+      circularId: string,
+      proposalId: string,
+      payload: { note?: string },
+    ): Promise<ParameterProposal> {
+      return request(
+        `/circulars/${circularId}/parameter-proposals/${encodeURIComponent(proposalId)}/apply`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            note: payload.note ?? null,
+          }),
+          schema: parameterProposalSchema,
+        },
+      );
     },
 
     async getGitHubInstallUrl(): Promise<string> {

@@ -17,6 +17,8 @@ export const AppErrorCode = {
   TEAM_NOT_FOUND: "team_not_found",
   FILE_NOT_FOUND: "file_not_found",
   CIRCULAR_NOT_FOUND: "circular_not_found",
+  COMPLIANCE_REPORT_NOT_FOUND: "compliance_report_not_found",
+  PROPOSAL_NOT_FOUND: "proposal_not_found",
   GITHUB_INSTALLATION_NOT_FOUND: "github_installation_not_found",
   GITHUB_INSTALLATION_CONFLICT: "github_installation_conflict",
   REPOSITORY_NOT_FOUND: "repository_not_found",
@@ -65,6 +67,9 @@ export const ERROR_MESSAGES: Record<KnownAppErrorCode, string> = {
   [AppErrorCode.TEAM_NOT_FOUND]: "Your active team workspace could not be found.",
   [AppErrorCode.FILE_NOT_FOUND]: "The requested document could not be found.",
   [AppErrorCode.CIRCULAR_NOT_FOUND]: "This regulatory circular could not be found.",
+  [AppErrorCode.COMPLIANCE_REPORT_NOT_FOUND]:
+    "Compliance report details are not ready for this circular yet.",
+  [AppErrorCode.PROPOSAL_NOT_FOUND]: "The selected parameter proposal could not be found.",
   [AppErrorCode.GITHUB_INSTALLATION_NOT_FOUND]:
     "The selected GitHub connection could not be found.",
   [AppErrorCode.GITHUB_INSTALLATION_CONFLICT]:

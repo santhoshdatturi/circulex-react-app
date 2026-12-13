@@ -8,9 +8,13 @@ import {
   Loader2Icon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { CircularRepoStatus, CircularStatus } from "@/lib/validations/circular";
+import type {
+  CircularRepoStatus,
+  CircularStatus,
+  ParameterProposalStatus,
+} from "@/lib/validations/circular";
 
-type AnyStatus = CircularStatus | CircularRepoStatus;
+type AnyStatus = CircularStatus | CircularRepoStatus | ParameterProposalStatus;
 
 const STATUS_META: Record<
   AnyStatus,
@@ -48,6 +52,11 @@ const STATUS_META: Record<
     icon: Loader2Icon,
     spin: true,
   },
+  awaiting_review: {
+    label: "Awaiting review",
+    variant: "outline",
+    icon: ClockIcon,
+  },
   pr_open: {
     label: "PR open",
     variant: "default",
@@ -62,6 +71,31 @@ const STATUS_META: Record<
     label: "Failed",
     variant: "destructive",
     icon: CircleAlertIcon,
+  },
+  pending_maker: {
+    label: "Draft",
+    variant: "secondary",
+    icon: ClockIcon,
+  },
+  pending_checker: {
+    label: "In review",
+    variant: "outline",
+    icon: ClockIcon,
+  },
+  approved: {
+    label: "Approved",
+    variant: "default",
+    icon: CheckCircle2Icon,
+  },
+  rejected: {
+    label: "Rejected",
+    variant: "destructive",
+    icon: CircleAlertIcon,
+  },
+  applied: {
+    label: "Applied",
+    variant: "secondary",
+    icon: CheckCircle2Icon,
   },
 };
 

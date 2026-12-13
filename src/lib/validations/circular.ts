@@ -5,6 +5,7 @@ export const circularStatuses = [
   "uploaded",
   "queued",
   "processing",
+  "awaiting_review",
   "pr_open",
   "merged",
   "failed",
@@ -90,3 +91,124 @@ export const circularFormSchema = z.object({
   repositoryIds: z.array(z.string()),
 });
 export type CircularFormValues = z.infer<typeof circularFormSchema>;
+
+export const parameterProposalStatuses = [
+  "pending_maker",
+  "pending_checker",
+  "approved",
+  "rejected",
+  "applied",
+] as const;
+export const parameterProposalStatusSchema = z.enum(parameterProposalStatuses);
+export type ParameterProposalStatus = z.infer<typeof parameterProposalStatusSchema>;
+
+export const parameterProposalSchema = z
+  .object({
+    proposal_id: z.string(),
+    clause_id: z.string().default(""),
+    bank_policy_ref: z.string().default(""),
+    policy_id: z.string(),
+    service_or_table: z.string().default(""),
+    parameter_key: z.string(),
+    current_value: z.string(),
+    proposed_value: z.string(),
+    unit: z.string().default(""),
+    rationale: z.string().default(""),
+    status: parameterProposalStatusSchema,
+    maker_value: z.string().nullable().optional(),
+    maker_user_id: z.string().nullable().optional(),
+    maker_note: z.string().nullable().optional(),
+    maker_submitted_at: z.string().nullable().optional(),
+    checker_user_id: z.string().nullable().optional(),
+    checker_note: z.string().nullable().optional(),
+    checker_decided_at: z.string().nullable().optional(),
+    applied_by_user_id: z.string().nullable().optional(),
+    applied_at: z.string().nullable().optional(),
+  })
+  .transform((raw) => ({
+    proposalId: raw.proposal_id,
+    clauseId: raw.clause_id,
+    bankPolicyRef: raw.bank_policy_ref,
+    policyId: raw.policy_id,
+    serviceOrTable: raw.service_or_table,
+    parameterKey: raw.parameter_key,
+    currentValue: raw.current_value,
+    proposedValue: raw.proposed_value,
+    unit: raw.unit,
+    rationale: raw.rationale,
+    status: raw.status,
+    makerValue: raw.maker_value ?? null,
+    makerUserId: raw.maker_user_id ?? null,
+    makerNote: raw.maker_note ?? null,
+    makerSubmittedAt: raw.maker_submitted_at ?? null,
+    checkerUserId: raw.checker_user_id ?? null,
+    checkerNote: raw.checker_note ?? null,
+    checkerDecidedAt: raw.checker_decided_at ?? null,
+    appliedByUserId: raw.applied_by_user_id ?? null,
+    appliedAt: raw.applied_at ?? null,
+  }));
+export type ParameterProposal = z.infer<typeof parameterProposalSchema>;
+
+export const obligationMappingSchema = z
+  .object({
+    clause_id: z.string(),
+    bank_policy_ref: z.string(),
+    mcp_source: z.string().nullable().optional(),
+    current_rule_summary: z.string(),
+    required_change: z.string(),
+  })
+  .transform((raw) => ({
+    clauseId: raw.clause_id,
+    bankPolicyRef: raw.bank_policy_ref,
+    currentRuleSummary: raw.current_rule_summary,
+    requiredChange: raw.required_change,
+  }));
+export type ObligationMapping = z.infer<typeof obligationMappingSchema>;
+
+export const observedParameterChangeSchema = z
+  .object({
+    repository: z.string(),
+    file_path: z.string(),
+    parameter_or_rule: z.string(),
+    previous_value: z.string(),
+    new_value: z.string(),
+    clause_id: z.string().default(""),
+    explanation: z.string().default(""),
+  })
+  .transform((raw) => ({
+    repository: raw.repository,
+    filePath: raw.file_path,
+    parameterOrRule: raw.parameter_or_rule,
+    previousValue: raw.previous_value,
+    newValue: raw.new_value,
+    clauseId: raw.clause_id,
+    explanation: raw.explanation,
+  }));
+export type ObservedParameterChange = z.infer<typeof observedParameterChangeSchema>;
+
+export const complianceReportSchema = z
+  .object({
+    circular_id: z.string(),
+    report_available: z.boolean().default(false),
+    change_scope: z.string().default("code_only"),
+    summary: z.string().default(""),
+    impact_analysis: z.string().default(""),
+    change_overview: z.string().default(""),
+    clause_references: z.array(z.string()).default([]),
+    obligation_mappings: z.array(obligationMappingSchema).default([]),
+    parameter_proposals: z.array(parameterProposalSchema).default([]),
+    parameter_changes: z.array(observedParameterChangeSchema).default([]),
+  })
+  .transform((raw) => ({
+    circularId: raw.circular_id,
+    reportAvailable: raw.report_available,
+    changeScope: raw.change_scope,
+    summary: raw.summary,
+    impactAnalysis: raw.impact_analysis,
+    changeOverview: raw.change_overview,
+    clauseReferences: raw.clause_references,
+    obligationMappings: raw.obligation_mappings,
+    parameterProposals: raw.parameter_proposals,
+    parameterChanges: raw.parameter_changes,
+  }));
+export type ComplianceReport = z.infer<typeof complianceReportSchema>;

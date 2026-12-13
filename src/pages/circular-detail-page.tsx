@@ -15,6 +15,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { ComplianceReportPanel } from "@/components/compliance-report-panel";
 import { StatusBadge } from "@/components/status-badge";
 import {
   AlertDialog,
@@ -344,6 +345,8 @@ export function CircularDetailPage() {
               )}
             </CardContent>
           </Card>
+
+          <ComplianceReportPanel circularId={circularId} />
         </div>
       )}
 
