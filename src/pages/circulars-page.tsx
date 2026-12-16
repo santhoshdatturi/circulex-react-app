@@ -24,19 +24,20 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApi } from "@/hooks/use-api";
 import { useTeamRole } from "@/hooks/use-team-role";
 import { formatShortDate, getSafeErrorMessage } from "@/lib/format";
-import type { CircularStatus } from "@/lib/validations/circular";
+import {
+  CIRCULAR_STATUS_LABELS,
+  circularStatuses,
+  type CircularStatus,
+} from "@/lib/validations/circular";
 
 type FilterValue = "all" | CircularStatus;
 
 const STATUS_TABS: ReadonlyArray<{ value: FilterValue; label: string }> = [
   { value: "all", label: "All" },
-  { value: "uploaded", label: "Uploaded" },
-  { value: "queued", label: "Queued" },
-  { value: "processing", label: "Processing" },
-  { value: "awaiting_review", label: "Awaiting review" },
-  { value: "pr_open", label: "PR Open" },
-  { value: "merged", label: "Merged" },
-  { value: "failed", label: "Failed" },
+  ...circularStatuses.map((value) => ({
+    value,
+    label: CIRCULAR_STATUS_LABELS[value],
+  })),
 ];
 
 export function CircularsPage() {

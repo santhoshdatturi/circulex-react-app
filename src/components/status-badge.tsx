@@ -4,14 +4,16 @@ import {
   ClockIcon,
   FileUpIcon,
   GitMergeIcon,
+  GitPullRequestClosedIcon,
   GitPullRequestIcon,
   Loader2Icon,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type {
-  CircularRepoStatus,
-  CircularStatus,
-  ParameterProposalStatus,
+import {
+  CIRCULAR_STATUS_LABELS,
+  type CircularRepoStatus,
+  type CircularStatus,
+  type ParameterProposalStatus,
 } from "@/lib/validations/circular";
 
 type AnyStatus = CircularStatus | CircularRepoStatus | ParameterProposalStatus;
@@ -26,7 +28,7 @@ const STATUS_META: Record<
   }
 > = {
   uploaded: {
-    label: "Uploaded",
+    label: CIRCULAR_STATUS_LABELS.uploaded,
     variant: "secondary",
     icon: FileUpIcon,
   },
@@ -36,7 +38,7 @@ const STATUS_META: Record<
     icon: ClockIcon,
   },
   queued: {
-    label: "Queued",
+    label: CIRCULAR_STATUS_LABELS.queued,
     variant: "outline",
     icon: ClockIcon,
   },
@@ -47,28 +49,43 @@ const STATUS_META: Record<
     spin: true,
   },
   processing: {
-    label: "Processing",
+    label: CIRCULAR_STATUS_LABELS.processing,
     variant: "outline",
     icon: Loader2Icon,
     spin: true,
   },
   awaiting_review: {
-    label: "Awaiting review",
+    label: CIRCULAR_STATUS_LABELS.awaiting_review,
     variant: "outline",
     icon: ClockIcon,
   },
   pr_open: {
-    label: "PR open",
+    label: CIRCULAR_STATUS_LABELS.pr_open,
     variant: "default",
     icon: GitPullRequestIcon,
   },
+  partially_merged: {
+    label: CIRCULAR_STATUS_LABELS.partially_merged,
+    variant: "outline",
+    icon: GitMergeIcon,
+  },
   merged: {
-    label: "Merged",
+    label: CIRCULAR_STATUS_LABELS.merged,
     variant: "secondary",
     icon: GitMergeIcon,
   },
+  closed: {
+    label: CIRCULAR_STATUS_LABELS.closed,
+    variant: "secondary",
+    icon: GitPullRequestClosedIcon,
+  },
+  timed_out: {
+    label: CIRCULAR_STATUS_LABELS.timed_out,
+    variant: "destructive",
+    icon: ClockIcon,
+  },
   failed: {
-    label: "Failed",
+    label: CIRCULAR_STATUS_LABELS.failed,
     variant: "destructive",
     icon: CircleAlertIcon,
   },

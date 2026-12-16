@@ -7,17 +7,34 @@ export const circularStatuses = [
   "processing",
   "awaiting_review",
   "pr_open",
+  "partially_merged",
   "merged",
+  "closed",
+  "timed_out",
   "failed",
 ] as const;
 export const circularStatusSchema = z.enum(circularStatuses);
 export type CircularStatus = z.infer<typeof circularStatusSchema>;
+
+export const CIRCULAR_STATUS_LABELS: Record<CircularStatus, string> = {
+  uploaded: "Uploaded",
+  queued: "Queued",
+  processing: "Processing",
+  awaiting_review: "Awaiting review",
+  pr_open: "PR open",
+  partially_merged: "Partially merged",
+  merged: "Merged",
+  closed: "Closed",
+  timed_out: "Timed out",
+  failed: "Failed",
+};
 
 export const circularRepoStatuses = [
   "pending",
   "in_progress",
   "pr_open",
   "merged",
+  "closed",
   "failed",
 ] as const;
 export const circularRepoStatusSchema = z.enum(circularRepoStatuses);
