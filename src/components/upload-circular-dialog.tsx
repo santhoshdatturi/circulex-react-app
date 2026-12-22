@@ -2,10 +2,12 @@ import { useRef, useState, type DragEvent } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CheckCircle2Icon,
   CircleAlertIcon,
   FileTextIcon,
   GitBranchIcon,
   Loader2Icon,
+  RotateCwIcon,
   UploadCloudIcon,
   XIcon,
 } from "lucide-react";
@@ -24,17 +26,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
 import { useApi } from "@/hooks/use-api";
-import { uploadFileToPresignedUrl } from "@/lib/api";
+import { ApiError, uploadFileToPresignedUrl } from "@/lib/api";
+import { AppErrorCode } from "@/lib/errors";
 import { formatBytes, getSafeErrorMessage } from "@/lib/format";
 import {
   circularFormSchema,
   type Circular,
   type CircularFormValues,
 } from "@/lib/validations/circular";
+
+type FileUploadStatus = "idle" | "uploading" | "uploaded" | "error";
 
 interface UploadCircularDialogProps {
   open: boolean;
@@ -46,13 +50,16 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   const api = useApi();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const pendingFileIdRef = useRef<string | null>(null);
+  const uploadSeqRef = useRef(0);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [uploadedFileId, setUploadedFileId] = useState<string | null>(null);
+  const [fileUploadStatus, setFileUploadStatus] = useState<FileUploadStatus>("idle");
   const [fileError, setFileError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [uploadPhase, setUploadPhase] = useState<string | null>(null);
 
   const { data: repositories = [], isLoading: reposLoading } = useQuery({
     queryKey: ["github", "repositories"],
@@ -62,6 +69,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
 
   const form = useForm<CircularFormValues>({
     resolver: zodResolver(circularFormSchema),
+    mode: "onChange",
     defaultValues: {
       title: "",
       regulator: "",
@@ -71,15 +79,97 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
     },
   });
 
+  function cleanupPendingUpload() {
+    uploadSeqRef.current += 1;
+    uploadAbortRef.current?.abort();
+    uploadAbortRef.current = null;
+
+    const pendingFileId = pendingFileIdRef.current;
+    pendingFileIdRef.current = null;
+    if (pendingFileId) {
+      void api.deleteFile(pendingFileId).catch(() => {
+        // Best-effort cleanup of unsubmitted draft upload
+      });
+    }
+  }
+
+  async function startFileUpload(file: File) {
+    cleanupPendingUpload();
+    const seq = uploadSeqRef.current;
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
+    setUploadedFileId(null);
+    setFileError(null);
+    setFileUploadStatus("uploading");
+
+    const mimeType = file.type || "application/pdf";
+
+    try {
+      const { fileId, uploadUrl } = await api.createUploadUrl({
+        filename: file.name,
+        mimeType,
+        scope: "circulars",
+      });
+
+      if (seq !== uploadSeqRef.current || controller.signal.aborted) {
+        void api.deleteFile(fileId).catch(() => {});
+        return;
+      }
+
+      pendingFileIdRef.current = fileId;
+
+      await uploadFileToPresignedUrl(uploadUrl, file, undefined, mimeType, controller.signal);
+
+      if (seq !== uploadSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+
+      uploadAbortRef.current = null;
+      setUploadedFileId(fileId);
+      setFileUploadStatus("uploaded");
+    } catch (error) {
+      if (
+        seq !== uploadSeqRef.current ||
+        (error instanceof ApiError && error.code === AppErrorCode.UPLOAD_ABORTED)
+      ) {
+        return;
+      }
+
+      const pendingFileId = pendingFileIdRef.current;
+      pendingFileIdRef.current = null;
+      if (pendingFileId) {
+        void api.deleteFile(pendingFileId).catch(() => {});
+      }
+
+      uploadAbortRef.current = null;
+      setUploadedFileId(null);
+      setFileUploadStatus("error");
+      setFileError(getSafeErrorMessage(error));
+    }
+  }
+
   function applySelectedFile(file: File | undefined) {
-    if (!file) {
+    if (!file || form.formState.isSubmitting) {
       return;
     }
     setSelectedFile(file);
-    setFileError(null);
+    setSubmitError(null);
     if (!form.getValues("title").trim()) {
       const stripped = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
       form.setValue("title", stripped, { shouldValidate: true });
+    }
+    void startFileUpload(file);
+  }
+
+  function handleRemoveFile() {
+    cleanupPendingUpload();
+    setSelectedFile(null);
+    setUploadedFileId(null);
+    setFileUploadStatus("idle");
+    setFileError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
     }
   }
 
@@ -90,12 +180,16 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   }
 
   function resetDialogState() {
+    cleanupPendingUpload();
     form.reset();
     setSelectedFile(null);
+    setUploadedFileId(null);
+    setFileUploadStatus("idle");
     setFileError(null);
     setSubmitError(null);
-    setUploadProgress(null);
-    setUploadPhase(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   async function onSubmit(values: CircularFormValues) {
@@ -103,60 +197,36 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
       setFileError("Select a regulatory circular file to upload.");
       return;
     }
+    if (fileUploadStatus === "uploading") {
+      return;
+    }
+    if (!uploadedFileId) {
+      setFileError("Wait for the document upload to finish or retry uploading the file.");
+      return;
+    }
 
     setSubmitError(null);
     setFileError(null);
 
-    let createdFileId: string | null = null;
-    const mimeType = selectedFile.type || "application/pdf";
-
     try {
-      setUploadPhase("Preparing upload");
-      setUploadProgress(10);
-      const { fileId, uploadUrl } = await api.createUploadUrl({
-        filename: selectedFile.name,
-        mimeType,
-        scope: "circulars",
-      });
-      createdFileId = fileId;
-
-      setUploadPhase("Uploading document");
-      await uploadFileToPresignedUrl(
-        uploadUrl,
-        selectedFile,
-        (percent) => {
-          setUploadProgress(Math.max(15, Math.min(90, percent)));
-        },
-        mimeType,
-      );
-
-      setUploadPhase("Registering circular");
-      setUploadProgress(95);
       const created = await api.createCircular({
         ...values,
-        fileId,
+        fileId: uploadedFileId,
       });
-      createdFileId = null;
+      pendingFileIdRef.current = null;
 
-      setUploadProgress(100);
       await queryClient.invalidateQueries({ queryKey: ["circulars"] });
       toast.success("Regulatory circular registered");
       resetDialogState();
       onOpenChange(false);
       onCreated?.(created);
     } catch (error) {
-      if (createdFileId) {
-        await api.deleteFile(createdFileId).catch(() => {
-          // Best-effort cleanup of failed draft upload
-        });
-      }
       setSubmitError(getSafeErrorMessage(error));
-      setUploadProgress(null);
-      setUploadPhase(null);
     }
   }
 
-  const isSubmitting = form.formState.isSubmitting || uploadPhase !== null;
+  const isUploadingFile = fileUploadStatus === "uploading";
+  const isSubmitting = form.formState.isSubmitting;
 
   return (
     <Dialog
@@ -201,34 +271,68 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
               onChange={(event) => applySelectedFile(event.target.files?.[0])}
             />
             {selectedFile ? (
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-4 text-center">
+                <div className="flex size-8 items-center justify-center rounded-md border border-border bg-background">
                   <FileTextIcon
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{selectedFile.name}</p>
-                    <p className="font-mono text-[11px] text-muted-foreground">
-                      {formatBytes(selectedFile.size)}
-                    </p>
+                </div>
+                <div className="w-full max-w-sm space-y-0.5">
+                  <p className="truncate text-xs font-medium">{selectedFile.name}</p>
+                  <div className="flex items-center justify-center gap-2 font-mono text-[11px] text-muted-foreground">
+                    <span>{formatBytes(selectedFile.size)}</span>
+                    <span>•</span>
+                    {fileUploadStatus === "uploading" ? (
+                      <span className="inline-flex items-center gap-1 text-foreground">
+                        <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
+                        <span>Uploading...</span>
+                      </span>
+                    ) : fileUploadStatus === "uploaded" ? (
+                      <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2Icon className="size-3" aria-hidden="true" />
+                        <span>Uploaded</span>
+                      </span>
+                    ) : fileUploadStatus === "error" ? (
+                      <span className="text-destructive">Upload failed</span>
+                    ) : null}
                   </div>
                 </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Remove selected file"
-                  disabled={isSubmitting}
-                  onClick={() => {
-                    setSelectedFile(null);
-                    if (fileInputRef.current) {
-                      fileInputRef.current.value = "";
-                    }
-                  }}
-                >
-                  <XIcon className="size-3.5" aria-hidden="true" />
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  {fileUploadStatus === "error" ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={isSubmitting}
+                      onClick={() => void startFileUpload(selectedFile)}
+                    >
+                      <RotateCwIcon className="size-3" aria-hidden="true" />
+                      <span>Retry</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={isSubmitting}
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      Replace file
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    aria-label="Remove selected file"
+                    disabled={isSubmitting}
+                    onClick={handleRemoveFile}
+                  >
+                    <XIcon className="size-3" aria-hidden="true" />
+                    <span>Remove</span>
+                  </Button>
+                </div>
               </div>
             ) : (
               <div
@@ -238,7 +342,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
                 }}
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
-                className={`flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center transition-colors ${
+                className={`flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center transition-colors ${
                   isDragging ? "border-ring bg-accent/60" : "border-border bg-muted/20"
                 }`}
               >
@@ -368,21 +472,6 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             )}
           </div>
 
-          {uploadPhase ? (
-            <div className="grid gap-1.5 rounded-md border border-border bg-muted/30 px-3 py-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                  <span>{uploadPhase}</span>
-                </span>
-                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {uploadProgress ?? 0}%
-                </span>
-              </div>
-              <Progress value={uploadProgress ?? 0} />
-            </div>
-          ) : null}
-
           <DialogFooter className="gap-2">
             <Button
               type="button"
@@ -395,11 +484,16 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              disabled={
+                isUploadingFile || isSubmitting || !uploadedFileId || !form.formState.isValid
+              }
+            >
               {isSubmitting ? (
                 <>
                   <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-                  <span>Uploading</span>
+                  <span>Submitting</span>
                 </>
               ) : (
                 <span>Upload circular</span>

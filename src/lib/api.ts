@@ -457,12 +457,26 @@ export function uploadFileToPresignedUrl(
   file: File,
   onProgress?: (percent: number) => void,
   contentType?: string,
+  signal?: AbortSignal,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(buildSafeApiError(AppErrorCode.UPLOAD_ABORTED, 0));
+      return;
+    }
+
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", uploadUrl, true);
     xhr.timeout = 120_000;
     xhr.setRequestHeader("Content-Type", contentType || file.type || "application/pdf");
+
+    const handleAbort = () => {
+      xhr.abort();
+    };
+    const cleanup = () => {
+      signal?.removeEventListener("abort", handleAbort);
+    };
+    signal?.addEventListener("abort", handleAbort, { once: true });
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0 && onProgress) {
@@ -471,6 +485,7 @@ export function uploadFileToPresignedUrl(
     };
 
     xhr.onload = () => {
+      cleanup();
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve();
       } else {
@@ -479,14 +494,17 @@ export function uploadFileToPresignedUrl(
     };
 
     xhr.onerror = () => {
+      cleanup();
       reject(buildSafeApiError(AppErrorCode.NETWORK_ERROR, 0));
     };
 
     xhr.ontimeout = () => {
+      cleanup();
       reject(buildSafeApiError(AppErrorCode.UPLOAD_TIMEOUT, 0));
     };
 
     xhr.onabort = () => {
+      cleanup();
       reject(buildSafeApiError(AppErrorCode.UPLOAD_ABORTED, 0));
     };
 
