@@ -15,6 +15,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { CircularUsagePanel } from "@/components/circular-usage-panel";
 import { ComplianceReportPanel } from "@/components/compliance-report-panel";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -215,12 +216,12 @@ export function CircularDetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={circular.status} />
               {circular.regulator ? (
-                <Badge variant="outline" className="rounded-md font-mono text-[11px]">
+                <Badge variant="outline" className="rounded-md text-[11px]">
                   {circular.regulator}
                 </Badge>
               ) : null}
               {circular.referenceNumber ? (
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {circular.referenceNumber}
                 </span>
               ) : null}
@@ -245,7 +246,7 @@ export function CircularDetailPage() {
                   <p className="truncate text-sm font-medium">
                     {circular.file?.filename ?? "Attached document"}
                   </p>
-                  <p className="font-mono text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-muted-foreground tabular-nums">
                     {circular.file?.contentType ?? "application/pdf"}
                     {circular.file?.sizeBytes != null
                       ? ` • ${formatBytes(circular.file.sizeBytes)}`
@@ -304,7 +305,7 @@ export function CircularDetailPage() {
                         const repo = repoById.get(link.repositoryId);
                         return (
                           <TableRow key={link.id}>
-                            <TableCell className="py-2.5 font-mono text-xs">
+                            <TableCell className="py-2.5 text-xs font-medium">
                               <span className="inline-flex items-center gap-1.5">
                                 <GitBranchIcon
                                   className="size-3.5 text-muted-foreground"
@@ -313,7 +314,7 @@ export function CircularDetailPage() {
                                 <span>{repo?.fullName ?? "Connected repository"}</span>
                               </span>
                             </TableCell>
-                            <TableCell className="py-2.5 font-mono text-xs text-muted-foreground">
+                            <TableCell className="py-2.5 text-xs text-muted-foreground">
                               {link.branchName ?? "Pending"}
                             </TableCell>
                             <TableCell className="py-2.5">
@@ -325,15 +326,13 @@ export function CircularDetailPage() {
                                   href={link.prUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground hover:underline"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums hover:underline"
                                 >
                                   <span>{link.prNumber ? `#${link.prNumber}` : "View PR"}</span>
                                   <ExternalLinkIcon className="size-3" aria-hidden="true" />
                                 </a>
                               ) : (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  None
-                                </span>
+                                <span className="text-xs text-muted-foreground">None</span>
                               )}
                             </TableCell>
                           </TableRow>
@@ -347,6 +346,8 @@ export function CircularDetailPage() {
           </Card>
 
           <ComplianceReportPanel circularId={circularId} />
+
+          <CircularUsagePanel circularId={circularId} />
         </div>
       )}
 

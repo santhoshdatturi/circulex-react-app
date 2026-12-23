@@ -159,7 +159,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
         <Card className="rounded-xl shadow-none">
           <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
             <CardTitle className="text-sm font-medium">Compliance analysis summary</CardTitle>
-            <Badge variant="outline" className="rounded-md font-mono text-[11px]">
+            <Badge variant="outline" className="rounded-md text-[11px]">
               {SCOPE_LABELS[report.changeScope] ?? report.changeScope}
             </Badge>
           </CardHeader>
@@ -167,7 +167,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
             {report.summary ? <p>{report.summary}</p> : null}
             {report.impactAnalysis ? (
               <div className="rounded-lg border border-border bg-muted/30 p-3 text-foreground">
-                <p className="mb-1 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
                   Impact assessment
                 </p>
                 <p className="whitespace-pre-line text-xs leading-relaxed">
@@ -185,7 +185,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
             <SlidersHorizontalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
             <CardTitle className="text-sm font-medium">Maker-checker parameter proposals</CardTitle>
           </div>
-          <Badge variant="outline" className="rounded-md font-mono text-[11px] tabular-nums">
+          <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
             {report.parameterProposals.length}
           </Badge>
         </CardHeader>
@@ -233,20 +233,18 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
                     return (
                       <TableRow key={proposal.proposalId}>
                         <TableCell className="py-2.5">
-                          <div className="font-mono text-xs font-medium">
-                            {proposal.parameterKey}
-                          </div>
+                          <div className="text-xs font-medium">{proposal.parameterKey}</div>
                           <div className="mt-0.5 text-[11px] text-muted-foreground">
                             {proposal.policyId}
                           </div>
                         </TableCell>
-                        <TableCell className="py-2.5 font-mono text-xs text-muted-foreground">
+                        <TableCell className="py-2.5 text-xs text-muted-foreground">
                           {proposal.serviceOrTable || "General config"}
                         </TableCell>
-                        <TableCell className="py-2.5 font-mono text-xs tabular-nums text-muted-foreground">
+                        <TableCell className="py-2.5 text-xs tabular-nums text-muted-foreground">
                           {`${proposal.currentValue}${unitSuffix}`}
                         </TableCell>
-                        <TableCell className="py-2.5 font-mono text-xs font-medium tabular-nums">
+                        <TableCell className="py-2.5 text-xs font-medium tabular-nums">
                           {`${proposal.proposedValue}${unitSuffix}`}
                         </TableCell>
                         <TableCell className="py-2.5">
@@ -335,16 +333,16 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
                 <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
                   {report.parameterChanges.map((change, idx) => (
                     <TableRow key={`${change.repository}-${change.filePath}-${idx}`}>
-                      <TableCell className="py-2.5 font-mono text-xs text-muted-foreground">
+                      <TableCell className="py-2.5 text-xs text-muted-foreground">
                         {change.filePath}
                       </TableCell>
-                      <TableCell className="py-2.5 font-mono text-xs font-medium">
+                      <TableCell className="py-2.5 text-xs font-medium">
                         {change.parameterOrRule}
                       </TableCell>
-                      <TableCell className="py-2.5 font-mono text-xs tabular-nums text-muted-foreground">
+                      <TableCell className="py-2.5 text-xs tabular-nums text-muted-foreground">
                         {change.previousValue}
                       </TableCell>
-                      <TableCell className="py-2.5 font-mono text-xs font-medium tabular-nums">
+                      <TableCell className="py-2.5 text-xs font-medium tabular-nums">
                         {change.newValue}
                       </TableCell>
                     </TableRow>

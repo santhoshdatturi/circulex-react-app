@@ -33,6 +33,14 @@ import {
   type McpServerTestResponse,
   type McpTransport,
 } from "@/lib/validations/mcp";
+import {
+  circularUsageSchema,
+  settleTeamBillsSchema,
+  teamUsageSummarySchema,
+  type CircularUsage,
+  type SettleTeamBillsResponse,
+  type TeamUsageSummary,
+} from "@/lib/validations/usage";
 
 export class ApiError extends Error {
   readonly code: string;
@@ -430,6 +438,25 @@ export function createApiClient(getToken: TokenGetter) {
     deleteMcpServer(serverId: string): Promise<void> {
       return request<void>(`/mcp-servers/${serverId}`, {
         method: "DELETE",
+      });
+    },
+
+    getTeamUsageSummary(): Promise<TeamUsageSummary> {
+      return request("/usage/summary", {
+        schema: teamUsageSummarySchema,
+      });
+    },
+
+    settleTeamBills(): Promise<SettleTeamBillsResponse> {
+      return request("/usage/settle", {
+        method: "POST",
+        schema: settleTeamBillsSchema,
+      });
+    },
+
+    getCircularUsage(circularId: string): Promise<CircularUsage> {
+      return request(`/circulars/${circularId}/usage`, {
+        schema: circularUsageSchema,
       });
     },
   };

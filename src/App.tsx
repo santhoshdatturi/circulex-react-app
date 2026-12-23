@@ -11,6 +11,7 @@ import { GitHubCallbackPage } from "@/pages/github-callback-page";
 import { McpServersPage } from "@/pages/mcp-servers-page";
 import { RepositoriesPage } from "@/pages/repositories-page";
 import { TeamOnboardingPage } from "@/pages/team-onboarding-page";
+import { UsagePage } from "@/pages/usage-page";
 
 function FullscreenLoading({ label }: { label: string }) {
   return (
@@ -66,6 +67,7 @@ function App() {
         <Route path="/circulars/:circularId" element={<CircularDetailPage />} />
         <Route path="/repositories" element={<RepositoriesPage />} />
         <Route path="/mcp-servers" element={<McpServersPage />} />
+        <Route path="/usage" element={<UsagePage />} />
         <Route path="/github/callback" element={<GitHubCallbackPage />} />
         <Route path="*" element={<Navigate to="/circulars" replace />} />
       </Route>
