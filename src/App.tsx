@@ -4,6 +4,7 @@ import { Loader2Icon } from "lucide-react";
 import { Navigate, Route, Routes } from "react-router";
 import { WorkspaceLayout } from "@/components/workspace-layout";
 import { useApi } from "@/hooks/use-api";
+import { AgentTokensPage } from "@/pages/agent-tokens-page";
 import { AuthPage } from "@/pages/auth-page";
 import { CircularDetailPage } from "@/pages/circular-detail-page";
 import { CircularsPage } from "@/pages/circulars-page";
@@ -68,6 +69,7 @@ function App() {
         <Route path="/repositories" element={<RepositoriesPage />} />
         <Route path="/mcp-servers" element={<McpServersPage />} />
         <Route path="/usage" element={<UsagePage />} />
+        <Route path="/agent-tokens" element={<AgentTokensPage />} />
         <Route path="/github/callback" element={<GitHubCallbackPage />} />
         <Route path="*" element={<Navigate to="/circulars" replace />} />
       </Route>

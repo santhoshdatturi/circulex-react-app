@@ -1,6 +1,13 @@
 import { z } from "zod";
+import type { TeamRole } from "@/hooks/use-team-role";
 import { env } from "@/lib/env";
 import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
+import {
+  agentTokenCreateResponseSchema,
+  agentTokenSchema,
+  type AgentToken,
+  type AgentTokenCreateResponse,
+} from "@/lib/validations/agent-token";
 import {
   circularSchema,
   complianceReportSchema,
@@ -457,6 +464,35 @@ export function createApiClient(getToken: TokenGetter) {
     getCircularUsage(circularId: string): Promise<CircularUsage> {
       return request(`/circulars/${circularId}/usage`, {
         schema: circularUsageSchema,
+      });
+    },
+
+    listAgentTokens(): Promise<AgentToken[]> {
+      return request("/agent-tokens", {
+        schema: z.array(agentTokenSchema),
+      });
+    },
+
+    createAgentToken(input: {
+      name: string;
+      expiresInSeconds: number;
+      role?: TeamRole;
+    }): Promise<AgentTokenCreateResponse> {
+      return request("/agent-tokens", {
+        method: "POST",
+        body: JSON.stringify({
+          name: input.name,
+          expires_in_seconds: input.expiresInSeconds,
+          ...(input.role ? { role: input.role } : {}),
+        }),
+        schema: agentTokenCreateResponseSchema,
+      });
+    },
+
+    revokeAgentToken(tokenId: string): Promise<AgentToken> {
+      return request(`/agent-tokens/${tokenId}`, {
+        method: "DELETE",
+        schema: agentTokenSchema,
       });
     },
   };

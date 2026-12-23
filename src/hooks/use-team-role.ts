@@ -4,6 +4,13 @@ export const teamRoles = ["org:admin", "org:analyst", "org:reviewer", "org:membe
 
 export type TeamRole = (typeof teamRoles)[number];
 
+export const TEAM_ROLE_LABELS: Record<TeamRole, string> = {
+  "org:admin": "Admin",
+  "org:analyst": "Analyst",
+  "org:reviewer": "Reviewer",
+  "org:member": "Member",
+};
+
 function normalizeRole(rawRole: string | null | undefined): TeamRole {
   if (!rawRole) {
     return "org:member";

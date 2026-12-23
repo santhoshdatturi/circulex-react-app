@@ -30,6 +30,9 @@ export const AppErrorCode = {
   MCP_AUTH_FAILED: "mcp_auth_failed",
   MCP_CONNECTION_FAILED: "mcp_connection_failed",
 
+  // Agent Tokens
+  AGENT_TOKEN_NOT_FOUND: "agent_token_not_found",
+
   // Infrastructure & Dependencies
   DEPENDENCY_UNAVAILABLE: "dependency_unavailable",
   EXTERNAL_SERVICE_FAILED: "external_service_failed",
@@ -85,6 +88,7 @@ export const ERROR_MESSAGES: Record<KnownAppErrorCode, string> = {
     "Authentication with the remote MCP server failed. Check your credentials.",
   [AppErrorCode.MCP_CONNECTION_FAILED]:
     "Could not reach the remote MCP server. Check the endpoint URL and firewall settings.",
+  [AppErrorCode.AGENT_TOKEN_NOT_FOUND]: "This agent token could not be found.",
 
   [AppErrorCode.DEPENDENCY_UNAVAILABLE]:
     "A connected service is temporarily unavailable. Please try again shortly.",

@@ -1,5 +1,5 @@
 import { OrganizationSwitcher, UserButton } from "@clerk/react";
-import { FileTextIcon, GitBranchIcon, PlugIcon, ReceiptIcon } from "lucide-react";
+import { FileTextIcon, GitBranchIcon, KeyRoundIcon, PlugIcon, ReceiptIcon } from "lucide-react";
 import { Link, useLocation } from "react-router";
 import { BrandLogo } from "@/components/brand-logo";
 import { BrandWordmark } from "@/components/brand-wordmark";
@@ -18,7 +18,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { useTeamRole, type TeamRole } from "@/hooks/use-team-role";
+import { TEAM_ROLE_LABELS, useTeamRole } from "@/hooks/use-team-role";
 
 const NAV_ITEMS = [
   {
@@ -40,19 +40,18 @@ const NAV_ITEMS = [
     matchPrefix: "/mcp-servers",
   },
   {
+    title: "Agent Tokens",
+    to: "/agent-tokens",
+    icon: KeyRoundIcon,
+    matchPrefix: "/agent-tokens",
+  },
+  {
     title: "Usage & Billing",
     to: "/usage",
     icon: ReceiptIcon,
     matchPrefix: "/usage",
   },
 ] as const;
-
-const ROLE_LABELS: Record<TeamRole, string> = {
-  "org:admin": "Admin",
-  "org:analyst": "Analyst",
-  "org:reviewer": "Reviewer",
-  "org:member": "Member",
-};
 
 export function AppSidebar() {
   const { pathname } = useLocation();
@@ -76,7 +75,7 @@ export function AppSidebar() {
           variant="outline"
           className="shrink-0 rounded-md px-1.5 py-0 font-mono text-[10px] uppercase tracking-wider group-data-[collapsible=icon]:hidden"
         >
-          {ROLE_LABELS[role]}
+          {TEAM_ROLE_LABELS[role]}
         </Badge>
       </SidebarHeader>
 
