@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createApiClient, uploadFileToPresignedUrl } from "@/lib/api";
 import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
-import { getSafeErrorMessage } from "@/lib/format";
+import { formatDuration, formatTokens, formatUsd, getSafeErrorMessage } from "@/lib/format";
 
 interface UploadProgressLike {
   lengthComputable: boolean;
@@ -261,5 +261,102 @@ describe("createApiClient network and storage errors", () => {
     expect(result.server.authMetadata.secretHint).toBe("••••7890");
     expect(result.serverName).toBe("bank-core-mcp");
     expect(result.tools).toEqual([{ name: "list_policies", description: "List compliance rules" }]);
+  });
+
+  it("parses team usage summary, settle bills, and circular usage responses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            team_id: "org-1",
+            ec2_compute_cost_usd: "1.250000",
+            ebs_cost_usd: "0.050000",
+            ai_cost_usd: "0.420000",
+            total_tokens: 15400,
+            total_cost_usd: "1.720000",
+            outstanding_cost_usd: "1.720000",
+            settled_cost_usd: "0.000000",
+            has_outstanding_bills: true,
+            circulars: [
+              {
+                circular_id: "circ-1",
+                circular_deleted: false,
+                circular_title: "RBI KYC Update",
+                ec2_compute_cost_usd: "1.250000",
+                ebs_cost_usd: "0.050000",
+                ai_cost_usd: "0.420000",
+                total_tokens: 15400,
+                total_cost_usd: "1.720000",
+                outstanding_cost_usd: "1.720000",
+                settled_cost_usd: "0.000000",
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            team_id: "org-1",
+            settled_intervals: 2,
+            settled_sandboxes: 1,
+            settled_ai_events: 5,
+            settled_amount_usd: "1.720000",
+            remaining_outstanding_cost_usd: "0.000000",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            circular_id: "circ-1",
+            circular_deleted: false,
+            circular_title: "RBI KYC Update",
+            ec2: {
+              total_compute_seconds: 3600,
+              total_billable_seconds: 3600,
+              compute_cost_usd: "1.250000",
+              ebs_cost_usd: "0.050000",
+              total_ec2_cost_usd: "1.300000",
+            },
+            ai: {
+              total_calls: 5,
+              total_input_tokens: 10000,
+              total_output_tokens: 5400,
+              total_cached_input_tokens: 2000,
+              total_tokens: 15400,
+              total_ai_cost_usd: "0.420000",
+            },
+            total_cost_usd: "1.720000",
+            outstanding_cost_usd: "0.000000",
+            settled_cost_usd: "1.720000",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    vi.stubGlobal("fetch", fetchMock);
+    const api = createApiClient(async () => "token");
+
+    const summary = await api.getTeamUsageSummary();
+    expect(summary.totalCostUsd).toBe(1.72);
+    expect(summary.hasOutstandingBills).toBe(true);
+    expect(summary.circulars[0]?.circularTitle).toBe("RBI KYC Update");
+
+    const settled = await api.settleTeamBills();
+    expect(settled.settledAmountUsd).toBe(1.72);
+    expect(settled.settledIntervals).toBe(2);
+
+    const circularUsage = await api.getCircularUsage("circ-1");
+    expect(circularUsage.ec2.totalEc2CostUsd).toBe(1.3);
+    expect(circularUsage.ai.totalTokens).toBe(15400);
+
+    expect(formatUsd(1.72)).toBe("$1.72");
+    expect(formatUsd(0.0042)).toBe("$0.0042");
+    expect(formatDuration(3660)).toBe("1h 1m");
+    expect(formatTokens(15400)).toBe("15,400");
   });
 });
