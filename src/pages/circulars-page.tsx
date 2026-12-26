@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  CornerDownRightIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -31,28 +32,40 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApi } from "@/hooks/use-api";
 import { useTeamRole } from "@/hooks/use-team-role";
 import { formatShortDate, getSafeErrorMessage } from "@/lib/format";
-import {
-  CIRCULAR_STATUS_LABELS,
-  circularStatuses,
-  type CircularStatus,
-} from "@/lib/validations/circular";
+import { CIRCULAR_STATUS_LABELS, type CircularStatus } from "@/lib/validations/circular";
 
-type FilterValue = "all" | CircularStatus;
+type StageKey = "all" | "ingesting" | "pipeline" | "review" | "done" | "attention";
 
-const STATUS_TABS: ReadonlyArray<{ value: FilterValue; label: string }> = [
-  { value: "all", label: "All" },
-  ...circularStatuses.map((value) => ({
-    value,
-    label: CIRCULAR_STATUS_LABELS[value],
-  })),
+interface StageDefinition {
+  key: StageKey;
+  label: string;
+  statuses: ReadonlyArray<CircularStatus>;
+}
+
+const PIPELINE_STAGES: ReadonlyArray<StageDefinition> = [
+  { key: "all", label: "All", statuses: [] },
+  { key: "ingesting", label: "Fetching URL", statuses: ["ingesting"] },
+  { key: "pipeline", label: "In pipeline", statuses: ["uploaded", "queued", "processing"] },
+  {
+    key: "review",
+    label: "Review & PRs",
+    statuses: ["awaiting_review", "pr_open", "partially_merged"],
+  },
+  { key: "done", label: "Completed", statuses: ["merged", "closed"] },
+  { key: "attention", label: "Needs attention", statuses: ["failed", "timed_out"] },
 ];
+
+const STATUS_DESCRIPTIONS: Partial<Record<CircularStatus, string>> = {
+  timed_out: "PR review window expired",
+};
 
 export function CircularsPage() {
   const api = useApi();
   const navigate = useNavigate();
   const { canEditCirculars } = useTeamRole();
 
-  const [statusFilter, setStatusFilter] = useState<FilterValue>("all");
+  const [selectedStage, setSelectedStage] = useState<StageKey>("all");
+  const [selectedStatus, setSelectedStatus] = useState<CircularStatus | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [uploadOpen, setUploadOpen] = useState(false);
 
@@ -62,16 +75,34 @@ export function CircularsPage() {
     isError,
     error,
   } = useQuery({
-    queryKey: ["circulars", statusFilter],
-    queryFn: () => api.listCirculars(statusFilter === "all" ? undefined : statusFilter),
+    queryKey: ["circulars"],
+    queryFn: () => api.listCirculars(),
   });
+
+  const activeStage: StageDefinition = useMemo(
+    () =>
+      PIPELINE_STAGES.find((stage) => stage.key === selectedStage) ?? {
+        key: "all",
+        label: "All",
+        statuses: [],
+      },
+    [selectedStage],
+  );
 
   const filteredCirculars = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) {
-      return circulars;
-    }
     return circulars.filter((item) => {
+      if (selectedStatus) {
+        if (item.status !== selectedStatus) {
+          return false;
+        }
+      } else if (selectedStage !== "all" && !activeStage.statuses.includes(item.status)) {
+        return false;
+      }
+
+      if (!q) {
+        return true;
+      }
       const haystacks = [
         item.title,
         item.regulator ?? "",
@@ -81,7 +112,7 @@ export function CircularsPage() {
       ];
       return haystacks.some((value) => value.toLowerCase().includes(q));
     });
-  }, [circulars, searchQuery]);
+  }, [circulars, selectedStage, selectedStatus, activeStage, searchQuery]);
 
   async function handleDownload(fileId: string) {
     try {
@@ -112,34 +143,98 @@ export function CircularsPage() {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Tabs
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as FilterValue)}
-          >
-            <TabsList className="h-8 flex-wrap">
-              {STATUS_TABS.map((tab) => (
-                <TabsTrigger key={tab.value} value={tab.value} className="h-6 px-2.5 text-xs">
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+        <div className="grid gap-2.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <Tabs
+              value={selectedStage}
+              onValueChange={(value) => {
+                setSelectedStage(value as StageKey);
+                setSelectedStatus(null);
+              }}
+            >
+              <TabsList className="h-8">
+                {PIPELINE_STAGES.map((stage) => (
+                  <TabsTrigger
+                    key={stage.key}
+                    value={stage.key}
+                    className="h-6 flex-none px-2.5 text-xs"
+                  >
+                    {stage.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
 
-          <div className="relative w-full sm:w-64">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              aria-label="Search circulars"
-              placeholder="Filter by title, ref, or file"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              className="h-8 pl-8 text-xs"
-            />
+            <div className="relative w-full sm:w-64">
+              <SearchIcon
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Search circulars"
+                placeholder="Filter by title, ref, or file"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
           </div>
+
+          {activeStage.statuses.length > 1 ? (
+            <div className="flex flex-wrap items-center gap-2 pl-1">
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                <CornerDownRightIcon
+                  className="size-3.5 text-muted-foreground/70"
+                  aria-hidden="true"
+                />
+                <span>Status</span>
+              </span>
+              <div
+                role="group"
+                aria-label={`${activeStage.label} statuses`}
+                className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-muted/30 p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={selectedStatus === null}
+                  onClick={() => setSelectedStatus(null)}
+                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium transition-all ${
+                    selectedStatus === null
+                      ? "bg-background text-foreground shadow-xs"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All
+                </button>
+                {activeStage.statuses.map((status) => {
+                  const active = selectedStatus === status;
+                  const hint = STATUS_DESCRIPTIONS[status];
+                  return (
+                    <button
+                      key={status}
+                      type="button"
+                      aria-pressed={active}
+                      title={hint}
+                      onClick={() => setSelectedStatus(active ? null : status)}
+                      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium transition-all ${
+                        active
+                          ? "bg-background text-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span>{CIRCULAR_STATUS_LABELS[status]}</span>
+                      {hint ? (
+                        <span className="text-[11px] font-normal text-muted-foreground">
+                          ({hint})
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {isError ? (
@@ -180,12 +275,12 @@ export function CircularsPage() {
               <div className="space-y-1">
                 <p className="text-sm font-medium">No regulatory circulars found</p>
                 <p className="text-xs text-muted-foreground">
-                  {searchQuery || statusFilter !== "all"
+                  {searchQuery || selectedStage !== "all"
                     ? "Try clearing your search or status filter."
                     : "Upload your first regulatory circular PDF to get started."}
                 </p>
               </div>
-              {canEditCirculars && !searchQuery && statusFilter === "all" ? (
+              {canEditCirculars && !searchQuery && selectedStage === "all" ? (
                 <Button size="sm" onClick={() => setUploadOpen(true)}>
                   <PlusIcon className="size-3.5" aria-hidden="true" />
                   <span>Upload circular</span>

@@ -468,7 +468,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
           )}
 
           <div className="grid gap-1.5">
-            <Label htmlFor="circular-title">{mode === "url" ? "Title (optional)" : "Title"}</Label>
+            <Label htmlFor="circular-title">Title</Label>
             <Input
               id="circular-title"
               placeholder={

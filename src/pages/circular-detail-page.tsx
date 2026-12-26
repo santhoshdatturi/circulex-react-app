@@ -233,6 +233,15 @@ export function CircularDetailPage() {
               ) : null}
             </div>
             <h1 className="font-sans text-xl font-bold tracking-tight">{circular.title}</h1>
+            {circular.status === "timed_out" ? (
+              <p className="text-xs text-destructive">
+                PR review window expired before all pull requests were merged or closed.
+              </p>
+            ) : circular.status === "ingesting" ? (
+              <p className="text-xs text-muted-foreground">
+                Fetching and archiving the source circular from the public URL...
+              </p>
+            ) : null}
             {circular.notes ? (
               <p className="text-sm leading-relaxed text-muted-foreground">{circular.notes}</p>
             ) : null}
@@ -249,14 +258,14 @@ export function CircularDetailPage() {
                   aria-hidden="true"
                 />
                 <div className="min-w-0 space-y-0.5">
-                  <p className="truncate text-sm font-medium">
-                    {circular.file?.filename ??
-                      (circular.status === "ingesting"
-                        ? "Fetching from URL..."
-                        : circular.status === "failed" && circular.sourceUrl
+                  {circular.file?.filename || circular.status !== "ingesting" ? (
+                    <p className="truncate text-sm font-medium">
+                      {circular.file?.filename ??
+                        (circular.status === "failed" && circular.sourceUrl
                           ? "URL fetch failed"
                           : "Attached document")}
-                  </p>
+                    </p>
+                  ) : null}
                   <p className="text-[11px] text-muted-foreground tabular-nums">
                     {circular.file
                       ? `${circular.file.contentType}${
