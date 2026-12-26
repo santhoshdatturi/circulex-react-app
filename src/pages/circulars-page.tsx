@@ -1,6 +1,13 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DownloadIcon, FileTextIcon, GitBranchIcon, PlusIcon, SearchIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  GitBranchIcon,
+  PlusIcon,
+  SearchIcon,
+} from "lucide-react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
@@ -70,6 +77,7 @@ export function CircularsPage() {
         item.regulator ?? "",
         item.referenceNumber ?? "",
         item.file?.filename ?? "",
+        item.sourceUrl ?? "",
       ];
       return haystacks.some((value) => value.toLowerCase().includes(q));
     });
@@ -244,16 +252,37 @@ export function CircularsPage() {
                       )}
                     </TableCell>
                     <TableCell className="max-w-52 py-2.5">
-                      {circular.file ? (
+                      {circular.file && circular.fileId ? (
                         <Button
                           variant="ghost"
                           size="xs"
                           className="max-w-full justify-start gap-1.5 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground"
-                          onClick={() => handleDownload(circular.fileId)}
+                          onClick={() => handleDownload(circular.fileId!)}
                         >
                           <DownloadIcon className="size-3 shrink-0" aria-hidden="true" />
                           <span className="truncate">{circular.file.filename}</span>
                         </Button>
+                      ) : circular.sourceUrl ? (
+                        <a
+                          href={circular.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={circular.sourceUrl}
+                          className="inline-flex max-w-full items-center gap-1.5 px-1.5 font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                        >
+                          <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                          <span className="truncate">
+                            {(() => {
+                              try {
+                                return new URL(circular.sourceUrl).hostname;
+                              } catch {
+                                return circular.sourceUrl;
+                              }
+                            })()}
+                          </span>
+                        </a>
+                      ) : circular.status === "ingesting" ? (
+                        <span className="text-xs text-muted-foreground">Fetching from URL...</span>
                       ) : (
                         <span className="text-xs text-muted-foreground">Attached document</span>
                       )}

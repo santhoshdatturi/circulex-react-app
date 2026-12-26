@@ -2,6 +2,7 @@ import { z } from "zod";
 import { storedFileSchema } from "./file";
 
 export const circularStatuses = [
+  "ingesting",
   "uploaded",
   "queued",
   "processing",
@@ -17,6 +18,7 @@ export const circularStatusSchema = z.enum(circularStatuses);
 export type CircularStatus = z.infer<typeof circularStatusSchema>;
 
 export const CIRCULAR_STATUS_LABELS: Record<CircularStatus, string> = {
+  ingesting: "Fetching URL",
   uploaded: "Uploaded",
   queued: "Queued",
   processing: "Processing",
@@ -70,8 +72,9 @@ export const circularSchema = z
     id: z.string(),
     team_id: z.string(),
     uploaded_by_id: z.string(),
-    file_id: z.string(),
+    file_id: z.string().nullable(),
     file: storedFileSchema.nullable().optional(),
+    source_url: z.string().nullable().optional(),
     title: z.string(),
     regulator: z.string().nullable(),
     reference_number: z.string().nullable(),
@@ -88,6 +91,7 @@ export const circularSchema = z
     uploadedById: raw.uploaded_by_id,
     fileId: raw.file_id,
     file: raw.file ?? null,
+    sourceUrl: raw.source_url ?? null,
     title: raw.title,
     regulator: raw.regulator,
     referenceNumber: raw.reference_number,

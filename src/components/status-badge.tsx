@@ -27,6 +27,12 @@ const STATUS_META: Record<
     spin?: boolean;
   }
 > = {
+  ingesting: {
+    label: CIRCULAR_STATUS_LABELS.ingesting,
+    variant: "outline",
+    icon: Loader2Icon,
+    spin: true,
+  },
   uploaded: {
     label: CIRCULAR_STATUS_LABELS.uploaded,
     variant: "secondary",
