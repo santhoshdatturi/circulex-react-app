@@ -78,6 +78,12 @@ export function CircularDetailPage() {
     queryKey: ["circulars", "detail", circularId],
     queryFn: () => api.getCircular(circularId),
     enabled: Boolean(circularId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "ingesting" || status === "queued" || status === "processing"
+        ? 3000
+        : false;
+    },
   });
 
   const { data: connectedRepos = [] } = useQuery({
@@ -149,7 +155,7 @@ export function CircularDetailPage() {
   });
 
   async function handleDownload() {
-    if (!circular) {
+    if (!circular?.fileId) {
       return;
     }
     try {
@@ -242,22 +248,45 @@ export function CircularDetailPage() {
                   className="size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-0.5">
                   <p className="truncate text-sm font-medium">
-                    {circular.file?.filename ?? "Attached document"}
+                    {circular.file?.filename ??
+                      (circular.status === "ingesting"
+                        ? "Fetching from URL..."
+                        : circular.status === "failed" && circular.sourceUrl
+                          ? "URL fetch failed"
+                          : "Attached document")}
                   </p>
                   <p className="text-[11px] text-muted-foreground tabular-nums">
-                    {circular.file?.contentType ?? "application/pdf"}
-                    {circular.file?.sizeBytes != null
-                      ? ` • ${formatBytes(circular.file.sizeBytes)}`
-                      : ""}
+                    {circular.file
+                      ? `${circular.file.contentType}${
+                          circular.file.sizeBytes != null
+                            ? ` • ${formatBytes(circular.file.sizeBytes)}`
+                            : ""
+                        }`
+                      : circular.status === "ingesting"
+                        ? "Downloading and archiving source document"
+                        : "No stored file yet"}
                   </p>
+                  {circular.sourceUrl ? (
+                    <a
+                      href={circular.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                    >
+                      <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{circular.sourceUrl}</span>
+                    </a>
+                  ) : null}
                 </div>
               </div>
-              <Button variant="outline" size="sm" onClick={handleDownload}>
-                <DownloadIcon className="size-3.5" aria-hidden="true" />
-                <span>Download</span>
-              </Button>
+              {circular.fileId ? (
+                <Button variant="outline" size="sm" onClick={handleDownload}>
+                  <DownloadIcon className="size-3.5" aria-hidden="true" />
+                  <span>Download</span>
+                </Button>
+              ) : null}
             </CardContent>
           </Card>
 

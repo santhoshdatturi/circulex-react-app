@@ -6,6 +6,7 @@ import {
   CircleAlertIcon,
   FileTextIcon,
   GitBranchIcon,
+  Link2Icon,
   Loader2Icon,
   RotateCwIcon,
   UploadCloudIcon,
@@ -13,6 +14,7 @@ import {
 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
+import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -27,18 +29,24 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useApi } from "@/hooks/use-api";
 import { ApiError, uploadFileToPresignedUrl } from "@/lib/api";
 import { AppErrorCode } from "@/lib/errors";
 import { formatBytes, getSafeErrorMessage } from "@/lib/format";
-import {
-  circularFormSchema,
-  type Circular,
-  type CircularFormValues,
-} from "@/lib/validations/circular";
+import type { Circular, CircularFormValues } from "@/lib/validations/circular";
 
 type FileUploadStatus = "idle" | "uploading" | "uploaded" | "error";
+type IngestionMode = "file" | "url";
+
+const dialogFormSchema = z.object({
+  title: z.string().trim().max(255),
+  regulator: z.string().trim().max(120),
+  referenceNumber: z.string().trim().max(120),
+  notes: z.string().trim().max(2000),
+  repositoryIds: z.array(z.string()),
+});
 
 interface UploadCircularDialogProps {
   open: boolean;
@@ -54,10 +62,13 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   const pendingFileIdRef = useRef<string | null>(null);
   const uploadSeqRef = useRef(0);
 
+  const [mode, setMode] = useState<IngestionMode>("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFileId, setUploadedFileId] = useState<string | null>(null);
   const [fileUploadStatus, setFileUploadStatus] = useState<FileUploadStatus>("idle");
   const [fileError, setFileError] = useState<string | null>(null);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [urlError, setUrlError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -68,7 +79,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   });
 
   const form = useForm<CircularFormValues>({
-    resolver: zodResolver(circularFormSchema),
+    resolver: zodResolver(dialogFormSchema),
     mode: "onChange",
     defaultValues: {
       title: "",
@@ -182,10 +193,13 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   function resetDialogState() {
     cleanupPendingUpload();
     form.reset();
+    setMode("file");
     setSelectedFile(null);
     setUploadedFileId(null);
     setFileUploadStatus("idle");
     setFileError(null);
+    setSourceUrl("");
+    setUrlError(null);
     setSubmitError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -193,30 +207,60 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   }
 
   async function onSubmit(values: CircularFormValues) {
-    if (!selectedFile) {
-      setFileError("Select a regulatory circular file to upload.");
-      return;
-    }
-    if (fileUploadStatus === "uploading") {
-      return;
-    }
-    if (!uploadedFileId) {
-      setFileError("Wait for the document upload to finish or retry uploading the file.");
+    setSubmitError(null);
+    setFileError(null);
+    setUrlError(null);
+
+    if (mode === "file") {
+      if (!values.title.trim()) {
+        form.setError("title", { message: "Title is required" });
+        return;
+      }
+      if (!selectedFile) {
+        setFileError("Select a regulatory circular file to upload.");
+        return;
+      }
+      if (fileUploadStatus === "uploading") {
+        return;
+      }
+      if (!uploadedFileId) {
+        setFileError("Wait for the document upload to finish or retry uploading the file.");
+        return;
+      }
+
+      try {
+        const created = await api.createCircular({
+          ...values,
+          fileId: uploadedFileId,
+        });
+        pendingFileIdRef.current = null;
+
+        await queryClient.invalidateQueries({ queryKey: ["circulars"] });
+        toast.success("Regulatory circular registered");
+        resetDialogState();
+        onOpenChange(false);
+        onCreated?.(created);
+      } catch (error) {
+        setSubmitError(getSafeErrorMessage(error));
+      }
       return;
     }
 
-    setSubmitError(null);
-    setFileError(null);
+    const trimmedUrl = sourceUrl.trim();
+    if (!trimmedUrl) {
+      setUrlError("Enter a public URL for the regulatory circular.");
+      return;
+    }
 
     try {
       const created = await api.createCircular({
         ...values,
-        fileId: uploadedFileId,
+        title: values.title.trim() || undefined,
+        sourceUrl: trimmedUrl,
       });
-      pendingFileIdRef.current = null;
 
       await queryClient.invalidateQueries({ queryKey: ["circulars"] });
-      toast.success("Regulatory circular registered");
+      toast.success("Circular URL ingestion started");
       resetDialogState();
       onOpenChange(false);
       onCreated?.(created);
@@ -227,6 +271,15 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
 
   const isUploadingFile = fileUploadStatus === "uploading";
   const isSubmitting = form.formState.isSubmitting;
+  const titleValue = form.watch("title");
+  const canSubmit =
+    mode === "file"
+      ? !isUploadingFile &&
+        !isSubmitting &&
+        Boolean(uploadedFileId) &&
+        Boolean(titleValue.trim()) &&
+        form.formState.isValid
+      : !isSubmitting && Boolean(sourceUrl.trim()) && form.formState.isValid;
 
   return (
     <Dialog
@@ -260,117 +313,169 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             </Alert>
           ) : null}
 
-          <div className="grid gap-1.5">
-            <Label htmlFor="circular-file-input">Document file</Label>
-            <Input
-              ref={fileInputRef}
-              id="circular-file-input"
-              type="file"
-              accept=".pdf,.doc,.docx,.txt,.md"
-              className="sr-only"
-              onChange={(event) => applySelectedFile(event.target.files?.[0])}
-            />
-            {selectedFile ? (
-              <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-4 text-center">
-                <div className="flex size-8 items-center justify-center rounded-md border border-border bg-background">
-                  <FileTextIcon
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                </div>
-                <div className="w-full max-w-sm space-y-0.5">
-                  <p className="truncate text-xs font-medium">{selectedFile.name}</p>
-                  <div className="flex items-center justify-center gap-2 font-mono text-[11px] text-muted-foreground">
-                    <span>{formatBytes(selectedFile.size)}</span>
-                    <span>•</span>
-                    {fileUploadStatus === "uploading" ? (
-                      <span className="inline-flex items-center gap-1 text-foreground">
-                        <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
-                        <span>Uploading...</span>
-                      </span>
-                    ) : fileUploadStatus === "uploaded" ? (
-                      <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                        <CheckCircle2Icon className="size-3" aria-hidden="true" />
-                        <span>Uploaded</span>
-                      </span>
-                    ) : fileUploadStatus === "error" ? (
-                      <span className="text-destructive">Upload failed</span>
-                    ) : null}
+          <Tabs
+            value={mode}
+            onValueChange={(next) => {
+              if (isSubmitting) {
+                return;
+              }
+              setMode(next as IngestionMode);
+              setSubmitError(null);
+              setFileError(null);
+              setUrlError(null);
+              form.clearErrors("title");
+            }}
+          >
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="file" className="gap-1.5 text-xs">
+                <UploadCloudIcon className="size-3.5" aria-hidden="true" />
+                <span>Upload file</span>
+              </TabsTrigger>
+              <TabsTrigger value="url" className="gap-1.5 text-xs">
+                <Link2Icon className="size-3.5" aria-hidden="true" />
+                <span>Public URL</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          {mode === "file" ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="circular-file-input">Document file</Label>
+              <Input
+                ref={fileInputRef}
+                id="circular-file-input"
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md"
+                className="sr-only"
+                onChange={(event) => applySelectedFile(event.target.files?.[0])}
+              />
+              {selectedFile ? (
+                <div className="flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-border bg-muted/40 px-4 text-center">
+                  <div className="flex size-8 items-center justify-center rounded-md border border-border bg-background">
+                    <FileTextIcon
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  </div>
+                  <div className="w-full max-w-sm space-y-0.5">
+                    <p className="truncate text-xs font-medium">{selectedFile.name}</p>
+                    <div className="flex items-center justify-center gap-2 font-mono text-[11px] text-muted-foreground">
+                      <span>{formatBytes(selectedFile.size)}</span>
+                      <span>•</span>
+                      {fileUploadStatus === "uploading" ? (
+                        <span className="inline-flex items-center gap-1 text-foreground">
+                          <Loader2Icon className="size-3 animate-spin" aria-hidden="true" />
+                          <span>Uploading...</span>
+                        </span>
+                      ) : fileUploadStatus === "uploaded" ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                          <CheckCircle2Icon className="size-3" aria-hidden="true" />
+                          <span>Uploaded</span>
+                        </span>
+                      ) : fileUploadStatus === "error" ? (
+                        <span className="text-destructive">Upload failed</span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {fileUploadStatus === "error" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isSubmitting}
+                        onClick={() => void startFileUpload(selectedFile)}
+                      >
+                        <RotateCwIcon className="size-3" aria-hidden="true" />
+                        <span>Retry</span>
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={isSubmitting}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        Replace file
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label="Remove selected file"
+                      disabled={isSubmitting}
+                      onClick={handleRemoveFile}
+                    >
+                      <XIcon className="size-3" aria-hidden="true" />
+                      <span>Remove</span>
+                    </Button>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  {fileUploadStatus === "error" ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={isSubmitting}
-                      onClick={() => void startFileUpload(selectedFile)}
-                    >
-                      <RotateCwIcon className="size-3" aria-hidden="true" />
-                      <span>Retry</span>
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      disabled={isSubmitting}
-                      onClick={() => fileInputRef.current?.click()}
-                    >
-                      Replace file
-                    </Button>
-                  )}
+              ) : (
+                <div
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setIsDragging(true);
+                  }}
+                  onDragLeave={() => setIsDragging(false)}
+                  onDrop={handleDrop}
+                  className={`flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center transition-colors ${
+                    isDragging ? "border-ring bg-accent/60" : "border-border bg-muted/20"
+                  }`}
+                >
+                  <UploadCloudIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+                  <div className="space-y-0.5">
+                    <p className="text-xs font-medium">Drop PDF or policy document here</p>
+                    <p className="text-[11px] text-muted-foreground">
+                      PDF, DOCX, TXT, or Markdown up to bucket limits
+                    </p>
+                  </div>
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="xs"
-                    aria-label="Remove selected file"
-                    disabled={isSubmitting}
-                    onClick={handleRemoveFile}
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <XIcon className="size-3" aria-hidden="true" />
-                    <span>Remove</span>
+                    Choose file
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <div
-                onDragOver={(event) => {
-                  event.preventDefault();
-                  setIsDragging(true);
+              )}
+              {fileError ? <p className="text-xs text-destructive">{fileError}</p> : null}
+            </div>
+          ) : (
+            <div className="grid gap-1.5">
+              <Label htmlFor="circular-source-url">Public URL</Label>
+              <Input
+                id="circular-source-url"
+                type="url"
+                placeholder="https://www.rbi.org.in/..."
+                className="font-mono text-xs"
+                disabled={isSubmitting}
+                value={sourceUrl}
+                onChange={(event) => {
+                  setSourceUrl(event.target.value);
+                  setUrlError(null);
+                  setSubmitError(null);
                 }}
-                onDragLeave={() => setIsDragging(false)}
-                onDrop={handleDrop}
-                className={`flex h-36 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 text-center transition-colors ${
-                  isDragging ? "border-ring bg-accent/60" : "border-border bg-muted/20"
-                }`}
-              >
-                <UploadCloudIcon className="size-5 text-muted-foreground" aria-hidden="true" />
-                <div className="space-y-0.5">
-                  <p className="text-xs font-medium">Drop PDF or policy document here</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    PDF, DOCX, TXT, or Markdown up to bucket limits
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  Choose file
-                </Button>
-              </div>
-            )}
-            {fileError ? <p className="text-xs text-destructive">{fileError}</p> : null}
-          </div>
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Circulex will fetch and archive the public webpage or PDF in the background.
+              </p>
+              {urlError ? <p className="text-xs text-destructive">{urlError}</p> : null}
+            </div>
+          )}
 
           <div className="grid gap-1.5">
-            <Label htmlFor="circular-title">Title</Label>
+            <Label htmlFor="circular-title">{mode === "url" ? "Title (optional)" : "Title"}</Label>
             <Input
               id="circular-title"
-              placeholder="RBI Master Direction on KYC Updates"
+              placeholder={
+                mode === "url"
+                  ? "Auto-detected from page or URL if left blank"
+                  : "RBI Master Direction on KYC Updates"
+              }
               disabled={isSubmitting}
               {...form.register("title")}
             />
@@ -484,19 +589,14 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={
-                isUploadingFile || isSubmitting || !uploadedFileId || !form.formState.isValid
-              }
-            >
+            <Button type="submit" disabled={!canSubmit}>
               {isSubmitting ? (
                 <>
                   <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
                   <span>Submitting</span>
                 </>
               ) : (
-                <span>Upload circular</span>
+                <span>{mode === "url" ? "Ingest URL" : "Upload circular"}</span>
               )}
             </Button>
           </DialogFooter>

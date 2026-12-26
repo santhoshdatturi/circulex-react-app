@@ -172,15 +172,24 @@ export function createApiClient(getToken: TokenGetter) {
       });
     },
 
-    createCircular(payload: CircularFormValues & { fileId: string }): Promise<Circular> {
+    createCircular(payload: {
+      title?: string;
+      regulator: string;
+      referenceNumber: string;
+      notes: string;
+      repositoryIds: string[];
+      fileId?: string | null;
+      sourceUrl?: string | null;
+    }): Promise<Circular> {
       return request("/circulars", {
         method: "POST",
         body: JSON.stringify({
-          title: payload.title,
+          title: payload.title?.trim() || null,
           regulator: payload.regulator || null,
           reference_number: payload.referenceNumber || null,
           notes: payload.notes || null,
-          file_id: payload.fileId,
+          file_id: payload.fileId ?? null,
+          source_url: payload.sourceUrl ?? null,
           repository_ids: payload.repositoryIds,
         }),
         schema: circularSchema,
