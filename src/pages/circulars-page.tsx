@@ -31,8 +31,14 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApi } from "@/hooks/use-api";
 import { useTeamRole } from "@/hooks/use-team-role";
+import { resolveCircularFailureMessage } from "@/lib/errors";
 import { formatShortDate, getSafeErrorMessage } from "@/lib/format";
-import { CIRCULAR_STATUS_LABELS, type CircularStatus } from "@/lib/validations/circular";
+import {
+  CIRCULAR_STATUS_LABELS,
+  type Circular,
+  type CircularStatus,
+  isActiveCircularStatus,
+} from "@/lib/validations/circular";
 
 type StageKey = "all" | "ingesting" | "pipeline" | "review" | "done" | "attention";
 
@@ -77,6 +83,10 @@ export function CircularsPage() {
   } = useQuery({
     queryKey: ["circulars"],
     queryFn: () => api.listCirculars(),
+    refetchInterval: (query) => {
+      const items = query.state.data ?? [];
+      return items.some((item) => isActiveCircularStatus(item.status)) ? 4000 : false;
+    },
   });
 
   const activeStage: StageDefinition = useMemo(
@@ -388,8 +398,9 @@ export function CircularsPage() {
                         <span>{circular.repositories.length}</span>
                       </span>
                     </TableCell>
-                    <TableCell className="py-2.5">
+                    <TableCell className="max-w-56 py-2.5">
                       <StatusBadge status={circular.status} />
+                      <CircularRowError circular={circular} />
                     </TableCell>
                     <TableCell className="py-2.5 text-right font-mono text-xs tabular-nums text-muted-foreground">
                       {formatShortDate(circular.createdAt)}
@@ -408,5 +419,20 @@ export function CircularsPage() {
         onCreated={(created) => navigate(`/circulars/${created.id}`)}
       />
     </AppShell>
+  );
+}
+
+function CircularRowError({ circular }: { circular: Circular }) {
+  const rowError =
+    circular.status === "timed_out"
+      ? "PR review window expired"
+      : resolveCircularFailureMessage(circular.errorMessage, circular.errorCode);
+  if (!rowError) {
+    return null;
+  }
+  return (
+    <p title={rowError} className="mt-1 truncate text-[11px] text-destructive">
+      {rowError}
+    </p>
   );
 }

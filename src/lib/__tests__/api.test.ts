@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { ApiError, createApiClient, uploadFileToPresignedUrl } from "@/lib/api";
-import { AppErrorCode, ERROR_MESSAGES, resolveSafeErrorMessage } from "@/lib/errors";
+import {
+  AppErrorCode,
+  ERROR_MESSAGES,
+  resolveCircularFailureMessage,
+  resolveLiveStageLabel,
+  resolveSafeErrorMessage,
+} from "@/lib/errors";
 import { formatDuration, formatTokens, formatUsd, getSafeErrorMessage } from "@/lib/format";
+import { circularSchema } from "@/lib/validations/circular";
 
 interface UploadProgressLike {
   lengthComputable: boolean;
@@ -358,5 +365,59 @@ describe("createApiClient network and storage errors", () => {
     expect(formatUsd(0.0042)).toBe("$0.0042");
     expect(formatDuration(3660)).toBe("1h 1m");
     expect(formatTokens(15400)).toBe("15,400");
+  });
+
+  it("parses circular error fields, live stage, and resolves safe failure labels", () => {
+    const parsed = circularSchema.parse({
+      id: "circ-1",
+      team_id: "org-1",
+      uploaded_by_id: "usr-1",
+      file_id: null,
+      source_url: "https://rbi.org.in/doc.pdf",
+      title: "RBI Circular",
+      regulator: "RBI",
+      reference_number: null,
+      notes: null,
+      status: "failed",
+      error_code: "url_unreachable",
+      error_message: "Could not reach or download the circular from the provided URL.",
+      failed_at: "2026-12-27T10:00:00Z",
+      live_stage: null,
+      live_stage_detail: null,
+      temporal_workflow_id: "circular-ingest-circ-1",
+      repositories: [
+        {
+          id: "cr-1",
+          circular_id: "circ-1",
+          repository_id: "repo-1",
+          branch_name: null,
+          pr_number: null,
+          pr_url: null,
+          status: "failed",
+          error_code: "verification_failed",
+          error_message: "Automated verification checks failed for org/repo.",
+          created_at: "2026-12-27T09:50:00Z",
+          updated_at: "2026-12-27T10:00:00Z",
+        },
+      ],
+      created_at: "2026-12-27T09:50:00Z",
+      updated_at: "2026-12-27T10:00:00Z",
+    });
+
+    expect(parsed.errorCode).toBe("url_unreachable");
+    expect(parsed.errorMessage).toBe(
+      "Could not reach or download the circular from the provided URL.",
+    );
+    expect(parsed.failedAt).toBe("2026-12-27T10:00:00Z");
+    expect(parsed.repositories[0]?.errorCode).toBe("verification_failed");
+    expect(parsed.repositories[0]?.errorMessage).toBe(
+      "Automated verification checks failed for org/repo.",
+    );
+    expect(resolveCircularFailureMessage(null, "sandbox_boot_timeout")).toBe(
+      "The analysis sandbox timed out while starting up. Please retry.",
+    );
+    expect(resolveLiveStageLabel("running_coding_agent", "attempt=1")).toBe(
+      "Implementing required code changes (Attempt 1)",
+    );
   });
 });

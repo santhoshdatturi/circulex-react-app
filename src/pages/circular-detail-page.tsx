@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CircleAlertIcon,
   DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
@@ -56,8 +57,18 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useApi } from "@/hooks/use-api";
 import { useTeamRole } from "@/hooks/use-team-role";
-import { formatBytes, getSafeErrorMessage } from "@/lib/format";
-import { circularFormSchema, type CircularFormValues } from "@/lib/validations/circular";
+import {
+  formatLiveStageDetail,
+  resolveCircularFailureMessage,
+  resolveLiveStageLabel,
+} from "@/lib/errors";
+import { formatBytes, formatDateTime, getSafeErrorMessage } from "@/lib/format";
+import {
+  type Circular,
+  circularFormSchema,
+  type CircularFormValues,
+  isActiveCircularStatus,
+} from "@/lib/validations/circular";
 
 export function CircularDetailPage() {
   const { circularId = "" } = useParams();
@@ -79,10 +90,17 @@ export function CircularDetailPage() {
     queryFn: () => api.getCircular(circularId),
     enabled: Boolean(circularId),
     refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === "ingesting" || status === "queued" || status === "processing"
-        ? 3000
-        : false;
+      const data = query.state.data;
+      if (!data) {
+        return false;
+      }
+      if (isActiveCircularStatus(data.status)) {
+        return 3000;
+      }
+      if (data.status === "pr_open" || data.status === "partially_merged") {
+        return data.liveStage ? 3000 : 15000;
+      }
+      return false;
     },
   });
 
@@ -233,19 +251,13 @@ export function CircularDetailPage() {
               ) : null}
             </div>
             <h1 className="font-sans text-xl font-bold tracking-tight">{circular.title}</h1>
-            {circular.status === "timed_out" ? (
-              <p className="text-xs text-destructive">
-                PR review window expired before all pull requests were merged or closed.
-              </p>
-            ) : circular.status === "ingesting" ? (
-              <p className="text-xs text-muted-foreground">
-                Fetching and archiving the source circular from the public URL...
-              </p>
-            ) : null}
             {circular.notes ? (
               <p className="text-sm leading-relaxed text-muted-foreground">{circular.notes}</p>
             ) : null}
           </div>
+
+          <CircularLiveStageBanner circular={circular} />
+          <CircularFailureBanner circular={circular} />
 
           <Card className="rounded-xl shadow-none">
             <CardHeader className="pb-3">
@@ -261,9 +273,7 @@ export function CircularDetailPage() {
                   {circular.file?.filename || circular.status !== "ingesting" ? (
                     <p className="truncate text-sm font-medium">
                       {circular.file?.filename ??
-                        (circular.status === "failed" && circular.sourceUrl
-                          ? "URL fetch failed"
-                          : "Attached document")}
+                        (circular.sourceUrl ? "External source URL" : "Attached document")}
                     </p>
                   ) : null}
                   <p className="text-[11px] text-muted-foreground tabular-nums">
@@ -341,6 +351,11 @@ export function CircularDetailPage() {
                     <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
                       {circular.repositories.map((link) => {
                         const repo = repoById.get(link.repositoryId);
+                        const repoErrorText =
+                          resolveCircularFailureMessage(link.errorMessage, link.errorCode) ??
+                          (link.status === "failed"
+                            ? "Processing failed for this repository."
+                            : null);
                         return (
                           <TableRow key={link.id}>
                             <TableCell className="py-2.5 text-xs font-medium">
@@ -351,6 +366,11 @@ export function CircularDetailPage() {
                                 />
                                 <span>{repo?.fullName ?? "Connected repository"}</span>
                               </span>
+                              {repoErrorText ? (
+                                <p className="mt-1 pl-5 text-[11px] font-normal text-destructive">
+                                  {repoErrorText}
+                                </p>
+                              ) : null}
                             </TableCell>
                             <TableCell className="py-2.5 text-xs text-muted-foreground">
                               {link.branchName ?? "Pending"}
@@ -525,5 +545,117 @@ export function CircularDetailPage() {
         </AlertDialogContent>
       </AlertDialog>
     </AppShell>
+  );
+}
+
+const FALLBACK_STAGE_LABELS: Partial<Record<Circular["status"], string>> = {
+  ingesting: "Fetching and archiving source circular",
+  queued: "Queued for sandbox provisioning",
+  processing: "Processing circular in isolated sandbox",
+};
+
+function CircularLiveStageBanner({ circular }: { circular: Circular }) {
+  const activeStageLabel = resolveLiveStageLabel(circular.liveStage);
+  const stageDetail = formatLiveStageDetail(circular.liveStageDetail);
+  const fallbackStage = FALLBACK_STAGE_LABELS[circular.status];
+  if (!activeStageLabel && !fallbackStage) {
+    return null;
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-2.5">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="relative flex size-2 shrink-0" aria-hidden="true">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+          <span className="relative inline-flex size-2 rounded-full bg-primary" />
+        </span>
+        <span className="truncate text-xs font-medium text-foreground">
+          {activeStageLabel ?? fallbackStage}
+        </span>
+      </div>
+      {stageDetail ? (
+        <Badge variant="outline" className="shrink-0 rounded-md font-mono text-[11px]">
+          {stageDetail}
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
+
+function CircularFailureBanner({ circular }: { circular: Circular }) {
+  if (circular.status === "timed_out") {
+    return (
+      <div
+        role="alert"
+        className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-4 py-3.5"
+      >
+        <CircleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+        <p className="text-[13px] leading-snug font-medium text-foreground">
+          PR review window expired before all pull requests were merged or closed.
+        </p>
+      </div>
+    );
+  }
+
+  const reposWithErrors = circular.repositories.filter(
+    (link) =>
+      Boolean(link.errorMessage?.trim()) || Boolean(link.errorCode) || link.status === "failed",
+  );
+  const isFeedbackError = circular.status === "pr_open" || circular.status === "partially_merged";
+  const failureText = resolveCircularFailureMessage(
+    circular.errorMessage,
+    circular.errorCode,
+    circular.status === "failed"
+      ? "Processing failed unexpectedly."
+      : "Could not apply PR review feedback.",
+  );
+  if (failureText === null && circular.status !== "failed" && reposWithErrors.length === 0) {
+    return null;
+  }
+
+  const totalRepos = circular.repositories.length;
+  let bannerMessage = failureText ?? "Processing failed unexpectedly.";
+  if (!circular.errorMessage?.trim() && reposWithErrors.length > 0) {
+    if (isFeedbackError) {
+      bannerMessage =
+        reposWithErrors.length === 1
+          ? "Could not apply PR review feedback on 1 pull request. Check the repository details below."
+          : `Could not apply PR review feedback across ${reposWithErrors.length} pull requests. Check the repository details below.`;
+    } else if (totalRepos > 1) {
+      bannerMessage = `Processing failed across ${reposWithErrors.length} of ${totalRepos} target repositories. Review repository errors below.`;
+    } else {
+      bannerMessage = "Processing failed on the target repository. Review the error details below.";
+    }
+  }
+
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/[0.06] px-4 py-3.5"
+    >
+      <CircleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-1">
+        {isFeedbackError ? (
+          <>
+            <p className="text-xs font-semibold text-destructive">PR review feedback failed</p>
+            <p className="text-xs leading-relaxed text-foreground">{bannerMessage}</p>
+            <p className="text-[11px] text-muted-foreground tabular-nums">
+              Open pull requests remain active. Post a new review comment on GitHub to re-run
+              feedback.
+              {circular.failedAt ? ` · ${formatDateTime(circular.failedAt)}` : ""}
+            </p>
+          </>
+        ) : (
+          <>
+            <p className="text-[13px] leading-snug font-medium text-foreground">{bannerMessage}</p>
+            {circular.failedAt ? (
+              <p className="text-[11px] text-muted-foreground tabular-nums">
+                Failed {formatDateTime(circular.failedAt)}
+              </p>
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
   );
 }

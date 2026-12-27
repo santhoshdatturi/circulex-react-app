@@ -167,3 +167,95 @@ export function resolveSafeErrorMessage(
   }
   return lookupCodeMessage(code) ?? fallback;
 }
+
+export const CIRCULAR_FAILURE_MESSAGES: Record<string, string> = {
+  url_invalid: "Invalid or disallowed public URL. Provide an external HTTPS URL.",
+  url_unreachable: "Could not reach or download the circular from the provided URL.",
+  url_unsupported_format: "Unsupported document format at the provided URL.",
+  url_empty_content: "The provided URL did not contain readable circular text.",
+  url_ingestion_failed: "Could not fetch or process the circular from the provided URL.",
+  sandbox_provision_failed: "Could not provision the analysis sandbox. Please retry.",
+  sandbox_boot_timeout: "The analysis sandbox timed out while starting up. Please retry.",
+  sandbox_unexpected_stop: "The analysis sandbox stopped responding unexpectedly. Please retry.",
+  processing_timeout: "Circular processing exceeded the allowed time limit. Please retry.",
+  document_download_failed: "Could not download the circular document for analysis.",
+  document_parse_failed: "Could not extract readable text from the circular document.",
+  circular_interpretation_failed: "Failed to parse regulatory obligations from the circular.",
+  policy_mapping_failed: "Failed to map circular obligations against bank policies.",
+  repo_token_unavailable:
+    "GitHub access token unavailable. Verify repository connection and retry.",
+  repo_clone_failed: "Could not clone or prepare the target repository.",
+  coding_agent_failed: "Automated code generation failed while implementing circular changes.",
+  verification_failed: "Automated changes failed verification checks.",
+  no_changes_produced:
+    "Analysis completed without producing repository changes or parameter proposals.",
+  git_push_failed: "Failed to push compliance changes to the target repository.",
+  pr_creation_failed: "Failed to open a pull request on the target repository.",
+  report_upload_failed: "Failed to save the generated compliance report.",
+  pr_feedback_failed: "Could not apply PR review feedback. Post a new review comment to retry.",
+  processing_failed: "Circular processing failed unexpectedly. Please retry.",
+};
+
+export const LIVE_STAGE_LABELS: Record<string, string> = {
+  fetching_url: "Fetching and validating source circular",
+  provisioning_sandbox: "Provisioning isolated analysis sandbox",
+  booting_sandbox: "Booting sandbox and starting compliance worker",
+  resuming_sandbox: "Waking sandbox to apply PR review feedback",
+  stopping_sandbox: "Pausing sandbox while awaiting PR review",
+  recording_pull_requests: "Recording opened pull requests",
+  starting_pipeline: "Preparing compliance pipeline",
+  initializing: "Initializing compliance pipeline",
+  fetching_circular: "Downloading circular document",
+  interpreting_circular: "Extracting regulatory obligations",
+  mapping_obligations: "Mapping obligations to policies and MCP sources",
+  preparing_repositories: "Cloning target repositories and setting up toolchains",
+  running_coding_agent: "Implementing required code changes",
+  verifying_repositories: "Running repository checks and tests",
+  verifying_code_changes: "Auditing compliance changes",
+  pushing_and_opening_prs: "Pushing branches and opening pull requests",
+  refreshing_tokens: "Refreshing repository access tokens",
+  applying_pr_feedback: "Applying PR review feedback",
+  verifying_feedback: "Running checks on PR feedback changes",
+  verifying_feedback_code: "Auditing PR feedback changes",
+};
+
+export function resolveCircularFailureMessage(
+  errorMessage?: string | null,
+  errorCode?: string | null,
+  fallback = "Circular processing failed. Please retry.",
+): string | null {
+  const trimmed = errorMessage?.trim();
+  if (trimmed) {
+    return trimmed;
+  }
+  if (errorCode && Object.hasOwn(CIRCULAR_FAILURE_MESSAGES, errorCode)) {
+    return CIRCULAR_FAILURE_MESSAGES[errorCode] ?? fallback;
+  }
+  return errorCode ? fallback : null;
+}
+
+export function formatLiveStageDetail(detail?: string | null): string | null {
+  const cleanDetail = detail?.trim();
+  if (!cleanDetail) {
+    return null;
+  }
+  const attemptMatch = /^attempt=(\d+)$/i.exec(cleanDetail);
+  if (attemptMatch) {
+    return `Attempt ${attemptMatch[1]}`;
+  }
+  return cleanDetail;
+}
+
+export function resolveLiveStageLabel(
+  stage?: string | null,
+  detail?: string | null,
+): string | null {
+  if (!stage) {
+    return null;
+  }
+  const base =
+    (Object.hasOwn(LIVE_STAGE_LABELS, stage) ? LIVE_STAGE_LABELS[stage] : undefined) ??
+    "Processing regulatory circular";
+  const formattedDetail = formatLiveStageDetail(detail);
+  return formattedDetail ? `${base} (${formattedDetail})` : base;
+}

@@ -17,6 +17,10 @@ export const circularStatuses = [
 export const circularStatusSchema = z.enum(circularStatuses);
 export type CircularStatus = z.infer<typeof circularStatusSchema>;
 
+export function isActiveCircularStatus(status: CircularStatus): boolean {
+  return status === "ingesting" || status === "queued" || status === "processing";
+}
+
 export const CIRCULAR_STATUS_LABELS: Record<CircularStatus, string> = {
   ingesting: "Fetching URL",
   uploaded: "Uploaded",
@@ -51,6 +55,8 @@ export const circularRepositorySchema = z
     pr_number: z.number().nullable(),
     pr_url: z.string().nullable(),
     status: circularRepoStatusSchema,
+    error_code: z.string().nullable().optional(),
+    error_message: z.string().nullable().optional(),
     created_at: z.string(),
     updated_at: z.string(),
   })
@@ -62,6 +68,8 @@ export const circularRepositorySchema = z
     prNumber: raw.pr_number,
     prUrl: raw.pr_url,
     status: raw.status,
+    errorCode: raw.error_code ?? null,
+    errorMessage: raw.error_message ?? null,
     createdAt: raw.created_at,
     updatedAt: raw.updated_at,
   }));
@@ -80,6 +88,11 @@ export const circularSchema = z
     reference_number: z.string().nullable(),
     notes: z.string().nullable(),
     status: circularStatusSchema,
+    error_code: z.string().nullable().optional(),
+    error_message: z.string().nullable().optional(),
+    failed_at: z.string().nullable().optional(),
+    live_stage: z.string().nullable().optional(),
+    live_stage_detail: z.string().nullable().optional(),
     temporal_workflow_id: z.string().nullable(),
     repositories: z.array(circularRepositorySchema).default([]),
     created_at: z.string(),
@@ -97,6 +110,11 @@ export const circularSchema = z
     referenceNumber: raw.reference_number,
     notes: raw.notes,
     status: raw.status,
+    errorCode: raw.error_code ?? null,
+    errorMessage: raw.error_message ?? null,
+    failedAt: raw.failed_at ?? null,
+    liveStage: raw.live_stage ?? null,
+    liveStageDetail: raw.live_stage_detail ?? null,
     temporalWorkflowId: raw.temporal_workflow_id,
     repositories: raw.repositories,
     createdAt: raw.created_at,
