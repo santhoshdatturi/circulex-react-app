@@ -521,7 +521,9 @@ export function McpServersPage() {
               </div>
 
               <div className="grid gap-1.5">
-                <Label htmlFor="mcp-auth-type">Authentication</Label>
+                <Label htmlFor="mcp-auth-type" required>
+                  Authentication
+                </Label>
                 <Controller
                   control={form.control}
                   name="authType"
@@ -551,7 +553,9 @@ export function McpServersPage() {
             </div>
 
             <div className="grid gap-1.5">
-              <Label htmlFor="mcp-url">Endpoint URL</Label>
+              <Label htmlFor="mcp-url" required>
+                Endpoint URL
+              </Label>
               <Input
                 id="mcp-url"
                 type="url"
@@ -566,7 +570,9 @@ export function McpServersPage() {
 
             {selectedAuthType === "bearer" ? (
               <div className="grid gap-1.5">
-                <Label htmlFor="mcp-bearer-token">Bearer token</Label>
+                <Label htmlFor="mcp-bearer-token" required={!editingServer}>
+                  Bearer token
+                </Label>
                 <Input
                   id="mcp-bearer-token"
                   type="password"
@@ -585,7 +591,9 @@ export function McpServersPage() {
             {selectedAuthType === "api_key" ? (
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="mcp-header-name">Header name</Label>
+                  <Label htmlFor="mcp-header-name" required>
+                    Header name
+                  </Label>
                   <Input
                     id="mcp-header-name"
                     className="font-mono text-xs"
@@ -594,7 +602,9 @@ export function McpServersPage() {
                   />
                 </div>
                 <div className="grid gap-1.5">
-                  <Label htmlFor="mcp-api-key">API key</Label>
+                  <Label htmlFor="mcp-api-key" required={!editingServer}>
+                    API key
+                  </Label>
                   <Input
                     id="mcp-api-key"
                     type="password"
@@ -614,7 +624,9 @@ export function McpServersPage() {
             {selectedAuthType === "oauth_client_credentials" ? (
               <div className="grid gap-3 rounded-lg border border-border bg-muted/30 p-3">
                 <div className="grid gap-1.5">
-                  <Label htmlFor="mcp-token-url">Token URL</Label>
+                  <Label htmlFor="mcp-token-url" required>
+                    Token URL
+                  </Label>
                   <Input
                     id="mcp-token-url"
                     type="url"
@@ -626,7 +638,9 @@ export function McpServersPage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="mcp-client-id">Client ID</Label>
+                    <Label htmlFor="mcp-client-id" required>
+                      Client ID
+                    </Label>
                     <Input
                       id="mcp-client-id"
                       className="font-mono text-xs"
@@ -635,7 +649,9 @@ export function McpServersPage() {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="mcp-client-secret">Client secret</Label>
+                    <Label htmlFor="mcp-client-secret" required={!editingServer}>
+                      Client secret
+                    </Label>
                     <Input
                       id="mcp-client-secret"
                       type="password"
@@ -653,7 +669,7 @@ export function McpServersPage() {
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="mcp-oauth-scope">Scope (optional)</Label>
+                    <Label htmlFor="mcp-oauth-scope">Scope</Label>
                     <Input
                       id="mcp-oauth-scope"
                       className="font-mono text-xs"
@@ -662,7 +678,7 @@ export function McpServersPage() {
                     />
                   </div>
                   <div className="grid gap-1.5">
-                    <Label htmlFor="mcp-oauth-audience">Audience (optional)</Label>
+                    <Label htmlFor="mcp-oauth-audience">Audience</Label>
                     <Input
                       id="mcp-oauth-audience"
                       className="font-mono text-xs"

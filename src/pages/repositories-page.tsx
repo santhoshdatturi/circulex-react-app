@@ -480,7 +480,9 @@ export function RepositoriesPage() {
             className="grid gap-4"
           >
             <div className="grid gap-1.5">
-              <Label htmlFor="default-branch-input">Default branch</Label>
+              <Label htmlFor="default-branch-input" required>
+                Default branch
+              </Label>
               <Input
                 id="default-branch-input"
                 className="font-mono text-xs"

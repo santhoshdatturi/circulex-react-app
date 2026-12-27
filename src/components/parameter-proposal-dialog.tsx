@@ -177,7 +177,9 @@ function ParameterProposalDialogBody({
 
         {mode === "submit" ? (
           <div className="grid gap-1.5">
-            <Label htmlFor="maker-proposed-value">Proposed value</Label>
+            <Label htmlFor="maker-proposed-value" required>
+              Proposed value
+            </Label>
             <Input
               id="maker-proposed-value"
               className="font-mono text-xs"

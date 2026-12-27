@@ -215,7 +215,7 @@ function CreateTokenDialog({
 
         <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
           <div className="grid gap-1.5">
-            <Label htmlFor={nameId} className="text-xs">
+            <Label htmlFor={nameId} className="text-xs" required>
               Token name
             </Label>
             <Input
@@ -235,7 +235,7 @@ function CreateTokenDialog({
 
           {isAdmin ? (
             <div className="grid gap-1.5">
-              <Label htmlFor={roleId} className="text-xs">
+              <Label htmlFor={roleId} className="text-xs" required>
                 Role
               </Label>
               <Controller
@@ -272,7 +272,7 @@ function CreateTokenDialog({
           )}
 
           <div className="grid gap-1.5">
-            <Label htmlFor={expiryId} className="text-xs">
+            <Label htmlFor={expiryId} className="text-xs" required>
               Expiration
             </Label>
             <Controller
@@ -304,7 +304,7 @@ function CreateTokenDialog({
 
           {expiryPreset === "custom" ? (
             <div className="grid gap-1.5">
-              <Label htmlFor={customDaysId} className="text-xs">
+              <Label htmlFor={customDaysId} className="text-xs" required>
                 Custom lifetime (days, 1–365)
               </Label>
               <Input

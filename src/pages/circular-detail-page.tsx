@@ -500,7 +500,9 @@ export function CircularDetailPage() {
             className="grid gap-4"
           >
             <div className="grid gap-1.5">
-              <Label htmlFor="edit-title">Title</Label>
+              <Label htmlFor="edit-title" required>
+                Title
+              </Label>
               <Input id="edit-title" {...form.register("title")} />
             </div>
 

@@ -341,7 +341,9 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
 
           {mode === "file" ? (
             <div className="grid gap-1.5">
-              <Label htmlFor="circular-file-input">Document file</Label>
+              <Label htmlFor="circular-file-input" required>
+                Document file
+              </Label>
               <Input
                 ref={fileInputRef}
                 id="circular-file-input"
@@ -447,7 +449,9 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             </div>
           ) : (
             <div className="grid gap-1.5">
-              <Label htmlFor="circular-source-url">Public URL</Label>
+              <Label htmlFor="circular-source-url" required>
+                Public URL
+              </Label>
               <Input
                 id="circular-source-url"
                 type="url"
@@ -469,7 +473,9 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
           )}
 
           <div className="grid gap-1.5">
-            <Label htmlFor="circular-title">Title</Label>
+            <Label htmlFor="circular-title" required={mode === "file"}>
+              Title
+            </Label>
             <Input
               id="circular-title"
               placeholder={
