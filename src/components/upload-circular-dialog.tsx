@@ -511,7 +511,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             <Textarea
               id="circular-notes"
               rows={2}
-              placeholder="Key compliance scope or maker-checker context"
+              placeholder="Key compliance scope or DB parameter context"
               disabled={isSubmitting}
               {...form.register("notes")}
             />

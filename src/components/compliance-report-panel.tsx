@@ -35,6 +35,7 @@ import type { ParameterProposal } from "@/lib/validations/circular";
 type ProposalActionMode = "submit" | "approve" | "reject" | "apply";
 
 const SCOPE_LABELS: Record<string, string> = {
+  db_only: "Database parameter",
   maker_checker_db: "Database parameter",
   code_and_db: "Code and database",
   code_only: "Code rule",
@@ -183,7 +184,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
         <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-2">
             <SlidersHorizontalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-sm font-medium">Maker-checker parameter proposals</CardTitle>
+            <CardTitle className="text-sm font-medium">DB parameter proposals</CardTitle>
           </div>
           <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
             {report.parameterProposals.length}
@@ -202,9 +203,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
               className="overflow-x-auto rounded-md border border-border"
             >
               <Table>
-                <TableCaption className="sr-only">
-                  Maker-checker parameter change proposals
-                </TableCaption>
+                <TableCaption className="sr-only">DB parameter change proposals</TableCaption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead scope="col" className="h-9 text-xs">
@@ -253,7 +252,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
                         <TableCell className="py-2.5 text-right">
                           <div className="inline-flex flex-wrap justify-end gap-1.5">
                             {canEditCirculars &&
-                            (proposal.status === "pending_maker" ||
+                            (proposal.status === "pending_submission" ||
                               proposal.status === "rejected") ? (
                               <Button
                                 size="sm"
@@ -264,7 +263,7 @@ export function ComplianceReportPanel({ circularId }: { circularId: string }) {
                                 <span>Submit</span>
                               </Button>
                             ) : null}
-                            {canReviewProposals && proposal.status === "pending_checker" ? (
+                            {canReviewProposals && proposal.status === "pending_review" ? (
                               <>
                                 <Button size="sm" onClick={() => openAction(proposal, "approve")}>
                                   <CheckIcon className="size-3" aria-hidden="true" />

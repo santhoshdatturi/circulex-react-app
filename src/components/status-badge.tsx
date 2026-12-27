@@ -95,12 +95,12 @@ const STATUS_META: Record<
     variant: "destructive",
     icon: CircleAlertIcon,
   },
-  pending_maker: {
+  pending_submission: {
     label: "Draft",
     variant: "secondary",
     icon: ClockIcon,
   },
-  pending_checker: {
+  pending_review: {
     label: "In review",
     variant: "outline",
     icon: ClockIcon,

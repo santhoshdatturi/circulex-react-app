@@ -58,7 +58,7 @@ Linear-style web workspace for managing regulatory circulars, team access, conne
 ## Application Flows
 
 - **`/`**: Shows Clerk `<SignIn />` when signed out, `<OrganizationList hidePersonal />` until a team is selected, and redirects straight to `/circulars` once authenticated with an active team.
-- **`/circulars` & `/circulars/:circularId`**: Search, filter by workflow status, upload regulatory PDFs/documents via presigned URLs targeting selected connected repositories, edit metadata, download documents, inspect per-repository pull request progress, review compliance reports & Maker-Checker proposals, and view per-circular usage.
+- **`/circulars` & `/circulars/:circularId`**: Search, filter by workflow status, upload regulatory PDFs/documents via presigned URLs targeting selected connected repositories, edit metadata, download documents, inspect per-repository pull request progress, review compliance reports & DB parameter proposals, and view per-circular usage.
 - **`/repositories` & `/github/callback`**: Install and connect the Circulex GitHub App (`org:admin`), browse accessible installation repositories, connect target repos, and update base branches.
 - **`/mcp-servers`**: Connect, test, edit, and remove bank remote MCP servers (`org:admin`).
 - **`/agent-tokens`**: Mint, copy once, list, and revoke Bearer tokens for external A2A agents (`POST /a2a`), with role selection (`Admin`, `Analyst`, `Reviewer`) for team admins and inherited-role minting for other roles.
