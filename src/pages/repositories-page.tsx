@@ -77,12 +77,22 @@ export function RepositoriesPage() {
   const [syncingInstId, setSyncingInstId] = useState<string | null>(null);
   const [isRedirectingGitHub, setIsRedirectingGitHub] = useState(false);
 
-  const { data: installations = [], isLoading: instLoading } = useQuery({
+  const {
+    data: installations = [],
+    isLoading: instLoading,
+    isFetching: instFetching,
+    refetch: refetchInstallations,
+  } = useQuery({
     queryKey: ["github", "installations"],
     queryFn: () => api.listGitHubInstallations(),
   });
 
-  const { data: repositories = [], isLoading: reposLoading } = useQuery({
+  const {
+    data: repositories = [],
+    isLoading: reposLoading,
+    isFetching: reposFetching,
+    refetch: refetchRepositories,
+  } = useQuery({
     queryKey: ["github", "repositories"],
     queryFn: () => api.listConnectedRepositories(),
   });
@@ -170,6 +180,11 @@ export function RepositoriesPage() {
   return (
     <AppShell
       crumbs={[{ label: "Repositories" }]}
+      onRefresh={() => {
+        void refetchInstallations();
+        void refetchRepositories();
+      }}
+      isRefreshing={instFetching || reposFetching}
       actions={
         isAdmin ? (
           <Button size="sm" disabled={isRedirectingGitHub} onClick={handleConnectGitHub}>

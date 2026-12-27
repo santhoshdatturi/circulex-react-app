@@ -85,8 +85,10 @@ export function CircularDetailPage() {
   const {
     data: circular,
     isLoading,
+    isFetching,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["circulars", "detail", circularId],
     queryFn: () => api.getCircular(circularId),
@@ -235,6 +237,13 @@ export function CircularDetailPage() {
   return (
     <AppShell
       crumbs={[{ label: "Circulars", to: "/circulars" }, { label: circular?.title ?? "Detail" }]}
+      onRefresh={() => {
+        void refetch();
+        void queryClient.invalidateQueries({ queryKey: ["circulars", "report", circularId] });
+        void queryClient.invalidateQueries({ queryKey: ["circulars", "usage", circularId] });
+        void queryClient.invalidateQueries({ queryKey: ["github", "repositories"] });
+      }}
+      isRefreshing={isFetching}
       actions={
         circular && canEditCirculars ? (
           <>

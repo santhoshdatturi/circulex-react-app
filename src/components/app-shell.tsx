@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { RefreshCwIcon } from "lucide-react";
 import { Link } from "react-router";
 import {
   Breadcrumb,
@@ -9,6 +10,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
 import { useWorkspaceHeaderSlot } from "@/hooks/use-workspace-header";
 
 export interface BreadcrumbCrumb {
@@ -19,10 +21,18 @@ export interface BreadcrumbCrumb {
 interface AppShellProps {
   crumbs: BreadcrumbCrumb[];
   actions?: ReactNode;
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
   children: ReactNode;
 }
 
-export function AppShell({ crumbs, actions, children }: AppShellProps) {
+export function AppShell({
+  crumbs,
+  actions,
+  onRefresh,
+  isRefreshing = false,
+  children,
+}: AppShellProps) {
   const headerSlot = useWorkspaceHeaderSlot();
 
   const headerContent = (
@@ -54,7 +64,20 @@ export function AppShell({ crumbs, actions, children }: AppShellProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+      {onRefresh || actions ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {onRefresh ? (
+            <Button variant="outline" size="sm" disabled={isRefreshing} onClick={onRefresh}>
+              <RefreshCwIcon
+                className={`size-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                aria-hidden="true"
+              />
+              <span>Refresh</span>
+            </Button>
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
     </>
   );
 

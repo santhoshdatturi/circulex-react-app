@@ -150,8 +150,10 @@ export function McpServersPage() {
   const {
     data: servers = [],
     isLoading,
+    isFetching,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["mcp-servers"],
     queryFn: () => api.listMcpServers(),
@@ -289,6 +291,10 @@ export function McpServersPage() {
   return (
     <AppShell
       crumbs={[{ label: "MCP Servers" }]}
+      onRefresh={() => {
+        void refetch();
+      }}
+      isRefreshing={isFetching}
       actions={
         isAdmin ? (
           <Button size="sm" onClick={openCreateDialog}>

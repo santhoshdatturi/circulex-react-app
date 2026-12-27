@@ -6,7 +6,6 @@ import {
   HardDriveIcon,
   Loader2Icon,
   ReceiptIcon,
-  RefreshCwIcon,
   SearchIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -104,29 +103,17 @@ export function UsagePage() {
   return (
     <AppShell
       crumbs={[{ label: "Usage & Billing" }]}
+      onRefresh={() => {
+        void refetch();
+      }}
+      isRefreshing={isFetching}
       actions={
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isFetching}
-            onClick={() => {
-              void refetch();
-            }}
-          >
-            <RefreshCwIcon
-              className={`size-3.5 ${isFetching ? "animate-spin" : ""}`}
-              aria-hidden="true"
-            />
-            <span>Refresh</span>
+        isAdmin && summary?.hasOutstandingBills ? (
+          <Button size="sm" onClick={() => setSettleOpen(true)}>
+            <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+            <span>Settle bills</span>
           </Button>
-          {isAdmin && summary?.hasOutstandingBills ? (
-            <Button size="sm" onClick={() => setSettleOpen(true)}>
-              <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-              <span>Settle bills</span>
-            </Button>
-          ) : null}
-        </div>
+        ) : null
       }
     >
       <div className="grid gap-5">

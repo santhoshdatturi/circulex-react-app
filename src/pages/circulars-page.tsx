@@ -78,8 +78,10 @@ export function CircularsPage() {
   const {
     data: circulars = [],
     isLoading,
+    isFetching,
     isError,
     error,
+    refetch,
   } = useQuery({
     queryKey: ["circulars"],
     queryFn: () => api.listCirculars(),
@@ -137,6 +139,10 @@ export function CircularsPage() {
   return (
     <AppShell
       crumbs={[{ label: "Circulars" }]}
+      onRefresh={() => {
+        void refetch();
+      }}
+      isRefreshing={isFetching}
       actions={
         canEditCirculars ? (
           <Button size="sm" onClick={() => setUploadOpen(true)}>

@@ -473,6 +473,10 @@ export function AgentTokensPage() {
   return (
     <AppShell
       crumbs={[{ label: "Agent Tokens" }]}
+      onRefresh={() => {
+        void tokensQuery.refetch();
+      }}
+      isRefreshing={tokensQuery.isFetching}
       actions={
         <Button size="sm" onClick={() => setCreateOpen(true)}>
           <PlusIcon className="size-3.5" aria-hidden="true" />
