@@ -12,7 +12,7 @@ import {
   UploadCloudIcon,
   XIcon,
 } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -271,15 +271,16 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
 
   const isUploadingFile = fileUploadStatus === "uploading";
   const isSubmitting = form.formState.isSubmitting;
-  const titleValue = form.watch("title");
+  const hasFormErrors = Object.keys(form.formState.errors).length > 0;
+  const titleValue = useWatch({ control: form.control, name: "title" }) ?? "";
   const canSubmit =
     mode === "file"
       ? !isUploadingFile &&
         !isSubmitting &&
         Boolean(uploadedFileId) &&
         Boolean(titleValue.trim()) &&
-        form.formState.isValid
-      : !isSubmitting && Boolean(sourceUrl.trim()) && form.formState.isValid;
+        !hasFormErrors
+      : !isSubmitting && Boolean(sourceUrl.trim()) && !hasFormErrors;
 
   return (
     <Dialog

@@ -115,11 +115,6 @@ const STATUS_META: Record<
     variant: "destructive",
     icon: CircleAlertIcon,
   },
-  applied: {
-    label: "Applied",
-    variant: "secondary",
-    icon: CheckCircle2Icon,
-  },
 };
 
 export function StatusBadge({ status }: { status: AnyStatus }) {

@@ -8,7 +8,7 @@ import {
   resolveSafeErrorMessage,
 } from "@/lib/errors";
 import { formatDuration, formatTokens, formatUsd, getSafeErrorMessage } from "@/lib/format";
-import { circularSchema } from "@/lib/validations/circular";
+import { circularSchema, complianceReportSchema } from "@/lib/validations/circular";
 
 interface UploadProgressLike {
   lengthComputable: boolean;
@@ -419,5 +419,48 @@ describe("createApiClient network and storage errors", () => {
     expect(resolveLiveStageLabel("running_coding_agent", "attempt=1")).toBe(
       "Implementing required code changes (Attempt 1)",
     );
+  });
+
+  it("parses compliance report with obligation mappings and proposals", () => {
+    const report = complianceReportSchema.parse({
+      circular_id: "circ-1",
+      report_available: true,
+      change_scope: "code_and_db",
+      summary: "Lowered cool-off cap and updated gateway limit.",
+      impact_analysis: "Applies to UPI new-payee transfers.",
+      clause_references: ["4.1"],
+      obligation_mappings: [
+        {
+          clause_id: "4.1",
+          bank_policy_ref: "UPI-301",
+          mcp_source: "payments__get_policy_detail",
+          current_rule_summary: "50,000 INR",
+          required_change: "25,000 INR",
+        },
+      ],
+      parameter_proposals: [
+        {
+          proposal_id: "prop-1",
+          clause_id: "4.1",
+          bank_policy_ref: "UPI-301",
+          mcp_source: "payments__get_policy_detail",
+          policy_id: "UPI-301",
+          service_or_table: "limits.max_amount_inr",
+          parameter_key: "UPI_NEW_PAYEE_CAP_INR",
+          current_value: "50000",
+          proposed_value: "25000",
+          unit: "INR",
+          rationale: "Matches Clause 4.1.",
+          status: "pending_submission",
+        },
+      ],
+    });
+
+    expect(report.clauseReferences).toEqual(["4.1"]);
+    expect(report.obligationMappings[0]?.mcpSource).toBe("payments__get_policy_detail");
+    expect(report.parameterProposals[0]?.mcpSource).toBe("payments__get_policy_detail");
+    expect("changeOverview" in report).toBe(false);
+    expect("parameterChanges" in report).toBe(false);
+    expect("verificationResults" in report).toBe(false);
   });
 });

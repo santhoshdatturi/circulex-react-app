@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -16,6 +16,7 @@ import { Controller, useForm } from "react-hook-form";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { SectionEmptyCard, SectionHeader } from "@/components/circular-section";
 import { CircularUsagePanel } from "@/components/circular-usage-panel";
 import { ComplianceReportPanel } from "@/components/compliance-report-panel";
 import { StatusBadge } from "@/components/status-badge";
@@ -31,7 +32,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -65,6 +66,7 @@ import {
 import { formatBytes, formatDateTime, getSafeErrorMessage } from "@/lib/format";
 import {
   type Circular,
+  type CircularStatus,
   circularFormSchema,
   type CircularFormValues,
   isActiveCircularStatus,
@@ -136,6 +138,52 @@ export function CircularDetailPage() {
       });
     }
   }, [circular, editOpen, form]);
+
+  const prevSnapshotRef = useRef<{
+    circularId: string;
+    status?: CircularStatus;
+    liveStage?: string | null;
+  }>({ circularId });
+
+  useEffect(() => {
+    if (!circular) {
+      return;
+    }
+    queryClient.setQueryData<Circular[]>(["circulars"], (items) =>
+      items?.map((item) => (item.id === circular.id ? circular : item)),
+    );
+  }, [circular, queryClient]);
+
+  useEffect(() => {
+    const status = circular?.status;
+    const liveStage = circular?.liveStage;
+    const prev = prevSnapshotRef.current;
+    const sameCircular = prev.circularId === circularId;
+    const statusChanged = sameCircular && prev.status !== undefined && prev.status !== status;
+    const liveStageChanged =
+      sameCircular && prev.liveStage !== undefined && prev.liveStage !== liveStage;
+    prevSnapshotRef.current = { circularId, status, liveStage };
+
+    if (!statusChanged && !liveStageChanged) {
+      return undefined;
+    }
+
+    if (statusChanged) {
+      void queryClient.invalidateQueries({ queryKey: ["circulars"], exact: true });
+      void queryClient.invalidateQueries({ queryKey: ["circulars", "report", circularId] });
+    }
+    void queryClient.invalidateQueries({ queryKey: ["circulars", "usage", circularId] });
+
+    if (statusChanged && status && !isActiveCircularStatus(status)) {
+      // EC2 stop/terminate billing updates run shortly after the workflow changes status.
+      const timer = window.setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: ["circulars", "usage", circularId] });
+      }, 4_000);
+      return () => window.clearTimeout(timer);
+    }
+
+    return undefined;
+  }, [circular?.liveStage, circular?.status, circularId, queryClient]);
 
   const updateMutation = useMutation({
     mutationFn: (values: CircularFormValues) => api.updateCircular(circularId, values),
@@ -259,153 +307,172 @@ export function CircularDetailPage() {
           <CircularLiveStageBanner circular={circular} />
           <CircularFailureBanner circular={circular} />
 
-          <Card className="rounded-xl shadow-none">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Source document</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <FileTextIcon
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 space-y-0.5">
+          <section aria-labelledby="source-document-heading" className="grid gap-2.5">
+            <SectionHeader
+              id="source-document-heading"
+              icon={FileTextIcon}
+              title="Source document"
+              action={
+                circular.fileId ? (
+                  <Button variant="outline" size="sm" onClick={handleDownload}>
+                    <DownloadIcon className="size-3.5" aria-hidden="true" />
+                    <span>Download</span>
+                  </Button>
+                ) : null
+              }
+            />
+            <Card size="sm" className="rounded-xl shadow-none">
+              <CardContent className="grid gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {circular.file?.filename || circular.status !== "ingesting" ? (
                     <p className="truncate text-sm font-medium">
                       {circular.file?.filename ??
                         (circular.sourceUrl ? "External source URL" : "Attached document")}
                     </p>
                   ) : null}
-                  <p className="text-[11px] text-muted-foreground tabular-nums">
-                    {circular.file
-                      ? `${circular.file.contentType}${
-                          circular.file.sizeBytes != null
-                            ? ` • ${formatBytes(circular.file.sizeBytes)}`
-                            : ""
-                        }`
-                      : circular.status === "ingesting"
-                        ? "Downloading and archiving source document"
-                        : "No stored file yet"}
-                  </p>
-                  {circular.sourceUrl ? (
-                    <a
-                      href={circular.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                  {circular.file ? (
+                    <Badge
+                      variant="outline"
+                      className="rounded-md font-mono text-[10px] text-muted-foreground"
                     >
-                      <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{circular.sourceUrl}</span>
-                    </a>
+                      {circular.file.contentType}
+                    </Badge>
+                  ) : null}
+                  {circular.file?.sizeBytes != null ? (
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                      {formatBytes(circular.file.sizeBytes)}
+                    </span>
                   ) : null}
                 </div>
+                {!circular.file ? (
+                  <p className="text-xs text-muted-foreground">
+                    {circular.status === "ingesting"
+                      ? "Downloading and archiving source document"
+                      : "No stored file yet"}
+                  </p>
+                ) : null}
+                {circular.sourceUrl ? (
+                  <a
+                    href={circular.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex max-w-full items-center gap-1 font-mono text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    <ExternalLinkIcon className="size-3 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{circular.sourceUrl}</span>
+                  </a>
+                ) : null}
+              </CardContent>
+            </Card>
+          </section>
+
+          <section aria-labelledby="target-repos-heading" className="grid gap-2.5">
+            <SectionHeader
+              id="target-repos-heading"
+              icon={GitBranchIcon}
+              title="Target repositories & pull requests"
+              badge={
+                <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
+                  {circular.repositories.length}
+                </Badge>
+              }
+            />
+
+            {circular.repositories.length === 0 ? (
+              <SectionEmptyCard
+                contentClassName="gap-2.5 py-6"
+                icon={<GitBranchIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
+                title="No target repositories linked"
+                description="This circular has no linked code repositories. Use Edit in the header to link repositories, or review database parameter proposals below."
+              />
+            ) : (
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label="Target repositories table"
+                className="overflow-x-auto rounded-xl border border-border bg-card"
+              >
+                <Table>
+                  <TableCaption className="sr-only">
+                    Target repositories and pull request status
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow className="hover:bg-transparent">
+                      <TableHead scope="col" className="h-9 px-4 text-xs">
+                        Repository
+                      </TableHead>
+                      <TableHead scope="col" className="h-9 px-4 text-xs">
+                        Branch
+                      </TableHead>
+                      <TableHead scope="col" className="h-9 px-4 text-xs">
+                        Status
+                      </TableHead>
+                      <TableHead scope="col" className="h-9 px-4 text-right text-xs">
+                        Pull Request
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {circular.repositories.map((link) => {
+                      const repo = repoById.get(link.repositoryId);
+                      const repoErrorText =
+                        resolveCircularFailureMessage(link.errorMessage, link.errorCode) ??
+                        (link.status === "failed"
+                          ? "Processing failed for this repository."
+                          : null);
+                      return (
+                        <TableRow key={link.id}>
+                          <TableCell className="px-4 py-3 text-xs font-medium">
+                            <span className="inline-flex items-center gap-1.5">
+                              <GitBranchIcon
+                                className="size-3.5 text-muted-foreground"
+                                aria-hidden="true"
+                              />
+                              <span>{repo?.fullName ?? "Connected repository"}</span>
+                            </span>
+                            {repoErrorText ? (
+                              <p className="mt-1 pl-5 text-[11px] font-normal text-destructive">
+                                {repoErrorText}
+                              </p>
+                            ) : null}
+                          </TableCell>
+                          <TableCell className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
+                            {link.branchName ?? "Pending"}
+                          </TableCell>
+                          <TableCell className="px-4 py-3">
+                            <StatusBadge status={link.status} />
+                          </TableCell>
+                          <TableCell className="px-4 py-3 text-right">
+                            {link.prUrl ? (
+                              <a
+                                href={link.prUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums hover:underline"
+                              >
+                                <span>{link.prNumber ? `#${link.prNumber}` : "View PR"}</span>
+                                <ExternalLinkIcon className="size-3" aria-hidden="true" />
+                              </a>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">None</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
               </div>
-              {circular.fileId ? (
-                <Button variant="outline" size="sm" onClick={handleDownload}>
-                  <DownloadIcon className="size-3.5" aria-hidden="true" />
-                  <span>Download</span>
-                </Button>
-              ) : null}
-            </CardContent>
-          </Card>
+            )}
+          </section>
 
-          <Card className="rounded-xl shadow-none">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">
-                Target repositories & pull requests
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {circular.repositories.length === 0 ? (
-                <p className="py-4 text-xs text-muted-foreground">
-                  No target repositories assigned yet. Edit this circular to link one or more bank
-                  repositories.
-                </p>
-              ) : (
-                <div
-                  tabIndex={0}
-                  role="region"
-                  aria-label="Target repositories table"
-                  className="overflow-x-auto rounded-md border border-border"
-                >
-                  <Table>
-                    <TableCaption className="sr-only">
-                      Target repositories and pull request status
-                    </TableCaption>
-                    <TableHeader>
-                      <TableRow className="hover:bg-transparent">
-                        <TableHead scope="col" className="h-9 text-xs">
-                          Repository
-                        </TableHead>
-                        <TableHead scope="col" className="h-9 text-xs">
-                          Branch
-                        </TableHead>
-                        <TableHead scope="col" className="h-9 text-xs">
-                          Status
-                        </TableHead>
-                        <TableHead scope="col" className="h-9 text-right text-xs">
-                          Pull Request
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
-                      {circular.repositories.map((link) => {
-                        const repo = repoById.get(link.repositoryId);
-                        const repoErrorText =
-                          resolveCircularFailureMessage(link.errorMessage, link.errorCode) ??
-                          (link.status === "failed"
-                            ? "Processing failed for this repository."
-                            : null);
-                        return (
-                          <TableRow key={link.id}>
-                            <TableCell className="py-2.5 text-xs font-medium">
-                              <span className="inline-flex items-center gap-1.5">
-                                <GitBranchIcon
-                                  className="size-3.5 text-muted-foreground"
-                                  aria-hidden="true"
-                                />
-                                <span>{repo?.fullName ?? "Connected repository"}</span>
-                              </span>
-                              {repoErrorText ? (
-                                <p className="mt-1 pl-5 text-[11px] font-normal text-destructive">
-                                  {repoErrorText}
-                                </p>
-                              ) : null}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-xs text-muted-foreground">
-                              {link.branchName ?? "Pending"}
-                            </TableCell>
-                            <TableCell className="py-2.5">
-                              <StatusBadge status={link.status} />
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right">
-                              {link.prUrl ? (
-                                <a
-                                  href={link.prUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-xs font-medium text-foreground tabular-nums hover:underline"
-                                >
-                                  <span>{link.prNumber ? `#${link.prNumber}` : "View PR"}</span>
-                                  <ExternalLinkIcon className="size-3" aria-hidden="true" />
-                                </a>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">None</span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          <ComplianceReportPanel circularId={circularId} circularStatus={circular.status} />
 
-          <ComplianceReportPanel circularId={circularId} />
-
-          <CircularUsagePanel circularId={circularId} />
+          <CircularUsagePanel
+            circularId={circularId}
+            circularStatus={circular.status}
+            liveStage={circular.liveStage}
+          />
         </div>
       )}
 

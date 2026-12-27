@@ -83,6 +83,7 @@ export function CircularsPage() {
   } = useQuery({
     queryKey: ["circulars"],
     queryFn: () => api.listCirculars(),
+    refetchOnMount: "always",
     refetchInterval: (query) => {
       const items = query.state.data ?? [];
       return items.some((item) => isActiveCircularStatus(item.status)) ? 4000 : false;

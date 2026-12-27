@@ -263,23 +263,6 @@ export function createApiClient(getToken: TokenGetter) {
       );
     },
 
-    applyParameterProposal(
-      circularId: string,
-      proposalId: string,
-      payload: { note?: string },
-    ): Promise<ParameterProposal> {
-      return request(
-        `/circulars/${circularId}/parameter-proposals/${encodeURIComponent(proposalId)}/apply`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            note: payload.note ?? null,
-          }),
-          schema: parameterProposalSchema,
-        },
-      );
-    },
-
     async getGitHubInstallUrl(): Promise<string> {
       const res = await request("/github/install-url", {
         schema: githubInstallUrlSchema,

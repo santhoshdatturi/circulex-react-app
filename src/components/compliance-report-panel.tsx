@@ -1,21 +1,32 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, Loader2Icon, SendIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
+import {
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  CheckIcon,
+  CircleAlertIcon,
+  FileSearchIcon,
+  FileTextIcon,
+  InfoIcon,
+  Loader2Icon,
+  ScaleIcon,
+  SendIcon,
+  SlidersHorizontalIcon,
+  XIcon,
+} from "lucide-react";
+import {
+  SectionEmptyCard,
+  SectionHeader,
+  SectionRefreshButton,
+} from "@/components/circular-section";
+import {
+  ParameterProposalDialog,
+  type ProposalDialogMode,
+} from "@/components/parameter-proposal-dialog";
 import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -26,419 +37,447 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { useApi } from "@/hooks/use-api";
 import { useTeamRole } from "@/hooks/use-team-role";
-import { getSafeErrorMessage } from "@/lib/format";
-import type { ParameterProposal } from "@/lib/validations/circular";
-
-type ProposalActionMode = "submit" | "approve" | "reject" | "apply";
+import {
+  type CircularStatus,
+  type ObligationMapping,
+  type ParameterProposal,
+  isActiveCircularStatus,
+} from "@/lib/validations/circular";
 
 const SCOPE_LABELS: Record<string, string> = {
   db_only: "Database parameter",
   maker_checker_db: "Database parameter",
-  code_and_db: "Code and database",
+  code_and_db: "Code & database",
   code_only: "Code rule",
 };
 
-const DIALOG_COPY: Record<
-  ProposalActionMode,
-  { title: string; description: string; submitLabel: string; pendingLabel: string }
-> = {
-  submit: {
-    title: "Submit parameter proposal",
-    description: "Confirm or adjust the proposed parameter value and send it for checker review.",
-    submitLabel: "Submit for review",
-    pendingLabel: "Submitting",
-  },
-  approve: {
-    title: "Approve parameter proposal",
-    description: "Verify the proposed value against regulatory requirements before approval.",
-    submitLabel: "Approve change",
-    pendingLabel: "Approving",
-  },
-  reject: {
-    title: "Reject parameter proposal",
-    description: "Return this proposal to draft with review notes for the analyst.",
-    submitLabel: "Reject change",
-    pendingLabel: "Rejecting",
-  },
-  apply: {
-    title: "Mark parameter applied",
-    description: "Confirm this approved parameter update has been applied in the target system.",
-    submitLabel: "Confirm applied",
-    pendingLabel: "Saving",
-  },
-};
+const REPORT_POLLABLE_POST_PROCESSING = new Set<CircularStatus>([
+  "pr_open",
+  "awaiting_review",
+  "partially_merged",
+]);
 
-export function ComplianceReportPanel({ circularId }: { circularId: string }) {
+function isReportPendingStatus(status?: CircularStatus): boolean {
+  return (
+    status !== undefined &&
+    (isActiveCircularStatus(status) || REPORT_POLLABLE_POST_PROCESSING.has(status))
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="grid gap-7">
+      <div className="grid gap-2.5">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-5 w-40 rounded-md" />
+          <Skeleton className="h-7 w-20 rounded-md" />
+        </div>
+        <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+          <Skeleton className="h-4 w-full rounded-sm" />
+          <Skeleton className="h-4 w-4/5 rounded-sm" />
+          <div className="flex gap-1.5 pt-1">
+            <Skeleton className="h-5 w-14 rounded-md" />
+            <Skeleton className="h-5 w-14 rounded-md" />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-2.5">
+        <Skeleton className="h-5 w-48 rounded-md" />
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="grid grid-cols-4 gap-4 border-b border-border px-4 py-2.5">
+            <Skeleton className="h-3.5 w-14 rounded-sm" />
+            <Skeleton className="h-3.5 w-32 rounded-sm" />
+            <Skeleton className="h-3.5 w-28 rounded-sm" />
+            <Skeleton className="h-3.5 w-28 rounded-sm" />
+          </div>
+          <div className="divide-y divide-border">
+            {[0, 1].map((row) => (
+              <div key={row} className="grid grid-cols-4 gap-4 px-4 py-3.5">
+                <Skeleton className="h-4 w-10 rounded-sm" />
+                <Skeleton className="h-4 w-40 rounded-sm" />
+                <Skeleton className="h-4 w-44 rounded-sm" />
+                <Skeleton className="h-4 w-44 rounded-sm" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ObligationMappingsSection({ mappings }: { mappings: ObligationMapping[] }) {
+  return (
+    <section aria-labelledby="obligation-mappings-heading" className="grid gap-2.5">
+      <SectionHeader
+        id="obligation-mappings-heading"
+        icon={ScaleIcon}
+        title="Obligation & policy mappings"
+        badge={
+          <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
+            {mappings.length}
+          </Badge>
+        }
+      />
+
+      {mappings.length === 0 ? (
+        <SectionEmptyCard
+          icon={<ScaleIcon className="size-4 text-muted-foreground" aria-hidden="true" />}
+          title="No policy mappings recorded"
+          description="No regulatory obligation-to-policy mappings were included in this report."
+        />
+      ) : (
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Obligation mappings table"
+          className="overflow-x-auto rounded-xl border border-border bg-card"
+        >
+          <Table>
+            <TableCaption className="sr-only">
+              Regulatory clauses mapped to bank policies and required changes
+            </TableCaption>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col" className="h-9 px-4 text-xs">
+                  Clause
+                </TableHead>
+                <TableHead scope="col" className="h-9 px-4 text-xs">
+                  Bank policy &amp; source
+                </TableHead>
+                <TableHead scope="col" className="h-9 px-4 text-xs">
+                  Current baseline
+                </TableHead>
+                <TableHead scope="col" className="h-9 px-4 text-xs">
+                  Required change
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {mappings.map((mapping, idx) => (
+                <TableRow key={`${mapping.clauseId}-${mapping.bankPolicyRef}-${idx}`}>
+                  <TableCell className="px-4 py-3 align-top font-mono text-xs font-medium whitespace-nowrap">
+                    {mapping.clauseId}
+                  </TableCell>
+                  <TableCell className="px-4 py-3 align-top text-xs">
+                    <div className="font-medium text-foreground">{mapping.bankPolicyRef}</div>
+                    {mapping.mcpSource ? (
+                      <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                        {mapping.mcpSource}
+                      </div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="px-4 py-3 align-top text-xs leading-relaxed text-muted-foreground">
+                    {mapping.currentRuleSummary}
+                  </TableCell>
+                  <TableCell className="px-4 py-3 align-top text-xs leading-relaxed text-foreground">
+                    {mapping.requiredChange}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function ComplianceReportPanel({
+  circularId,
+  circularStatus,
+}: {
+  circularId: string;
+  circularStatus?: CircularStatus;
+}) {
   const api = useApi();
-  const queryClient = useQueryClient();
   const { canEditCirculars, canReviewProposals } = useTeamRole();
-
-  const [selectedProposal, setSelectedProposal] = useState<ParameterProposal | null>(null);
-  const [actionMode, setActionMode] = useState<ProposalActionMode>("submit");
-  const [proposedValue, setProposedValue] = useState("");
-  const [note, setNote] = useState("");
+  const [dialogState, setDialogState] = useState<{
+    proposal: ParameterProposal;
+    mode: ProposalDialogMode;
+  } | null>(null);
 
   const {
     data: report,
     isLoading,
+    isFetching,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["circulars", "report", circularId],
     queryFn: () => api.getCircularReport(circularId),
     enabled: Boolean(circularId),
-  });
-
-  const actionMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedProposal) {
-        return null;
+    refetchInterval: (query) => {
+      if (query.state.data?.reportAvailable) {
+        return false;
       }
-      const trimmedNote = note.trim() || undefined;
-      if (actionMode === "submit") {
-        return api.submitParameterProposal(circularId, selectedProposal.proposalId, {
-          proposedValue: proposedValue.trim() || selectedProposal.proposedValue,
-          note: trimmedNote,
-        });
+      if (circularStatus && REPORT_POLLABLE_POST_PROCESSING.has(circularStatus)) {
+        return 3_000;
       }
-      if (actionMode === "approve" || actionMode === "reject") {
-        return api.decideParameterProposal(circularId, selectedProposal.proposalId, {
-          decision: actionMode,
-          note: trimmedNote,
-        });
-      }
-      return api.applyParameterProposal(circularId, selectedProposal.proposalId, {
-        note: trimmedNote,
-      });
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["circulars"] });
-      toast.success("Parameter proposal updated");
-      setSelectedProposal(null);
-      setNote("");
-    },
-    onError: (err) => {
-      toast.error(getSafeErrorMessage(err, "Could not update parameter proposal."));
+      return false;
     },
   });
-
-  function openAction(proposal: ParameterProposal, mode: ProposalActionMode) {
-    setSelectedProposal(proposal);
-    setActionMode(mode);
-    setProposedValue(proposal.proposedValue);
-    setNote("");
-  }
 
   if (isLoading) {
-    return <Skeleton className="h-44 w-full rounded-xl border border-border" />;
+    return <ReportSkeleton />;
   }
 
   if (isError || !report || !report.reportAvailable) {
+    const waitingForReport = isReportPendingStatus(circularStatus);
+    const isFailed = circularStatus === "failed";
+
     return (
-      <Card className="rounded-xl shadow-none">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm font-medium">
-            Parameter proposals and compliance report
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="py-2 text-xs text-muted-foreground">
-            Compliance mapping and parameter proposals will appear here once analysis completes.
-          </p>
-        </CardContent>
-      </Card>
+      <section aria-labelledby="compliance-report-empty-heading" className="grid gap-2.5">
+        <SectionHeader
+          id="compliance-report-empty-heading"
+          icon={FileTextIcon}
+          title="Compliance report"
+        />
+
+        <SectionEmptyCard
+          iconBoxClassName="size-10"
+          contentClassName="gap-3 py-6"
+          icon={
+            waitingForReport ? (
+              <Loader2Icon className="size-4 animate-spin text-primary" aria-hidden="true" />
+            ) : isFailed ? (
+              <CircleAlertIcon className="size-4 text-destructive" aria-hidden="true" />
+            ) : (
+              <FileSearchIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            )
+          }
+          title={
+            waitingForReport
+              ? "Processing"
+              : isFailed
+                ? "Compliance report unavailable"
+                : "No compliance report yet"
+          }
+          description={
+            waitingForReport
+              ? "Compliance analysis, policy mappings, and DB parameter proposals will appear here once processing completes."
+              : isFailed
+                ? "Processing stopped before a compliance report was saved. Use Retry to run processing again."
+                : "Compliance analysis, policy mappings, and DB parameter proposals will appear here once processing completes."
+          }
+        />
+      </section>
     );
   }
 
-  const activeCopy = DIALOG_COPY[actionMode];
+  const hasSummarySection =
+    Boolean(report.summary) || Boolean(report.impactAnalysis) || report.clauseReferences.length > 0;
 
   return (
     <>
-      {report.impactAnalysis || report.summary ? (
-        <Card className="rounded-xl shadow-none">
-          <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
-            <CardTitle className="text-sm font-medium">Compliance analysis summary</CardTitle>
-            <Badge variant="outline" className="rounded-md text-[11px]">
-              {SCOPE_LABELS[report.changeScope] ?? report.changeScope}
-            </Badge>
-          </CardHeader>
-          <CardContent className="grid gap-3 text-xs leading-relaxed text-muted-foreground">
-            {report.summary ? <p>{report.summary}</p> : null}
-            {report.impactAnalysis ? (
-              <div className="rounded-lg border border-border bg-muted/30 p-3 text-foreground">
-                <p className="mb-1 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
-                  Impact assessment
-                </p>
-                <p className="whitespace-pre-line text-xs leading-relaxed">
-                  {report.impactAnalysis}
-                </p>
-              </div>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
+      {hasSummarySection ? (
+        <section aria-labelledby="compliance-summary-heading" className="grid gap-2.5">
+          <SectionHeader
+            id="compliance-summary-heading"
+            icon={FileTextIcon}
+            title="Compliance summary"
+            badge={
+              <Badge variant="outline" className="rounded-md text-[11px]">
+                {SCOPE_LABELS[report.changeScope] ?? report.changeScope}
+              </Badge>
+            }
+            action={
+              <SectionRefreshButton isFetching={isFetching} onRefresh={() => void refetch()} />
+            }
+          />
 
-      <Card className="rounded-xl shadow-none">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 pb-3">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontalIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <CardTitle className="text-sm font-medium">DB parameter proposals</CardTitle>
-          </div>
-          <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
-            {report.parameterProposals.length}
-          </Badge>
-        </CardHeader>
-        <CardContent>
-          {report.parameterProposals.length === 0 ? (
-            <p className="py-3 text-xs text-muted-foreground">
-              No configurable parameter proposals were flagged for this circular.
-            </p>
-          ) : (
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Parameter proposals table"
-              className="overflow-x-auto rounded-md border border-border"
-            >
-              <Table>
-                <TableCaption className="sr-only">DB parameter change proposals</TableCaption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Policy and key
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      System or table
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Current
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Proposed
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Status
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-right text-xs">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
-                  {report.parameterProposals.map((proposal) => {
-                    const unitSuffix = proposal.unit ? ` ${proposal.unit}` : "";
-                    return (
-                      <TableRow key={proposal.proposalId}>
-                        <TableCell className="py-2.5">
-                          <div className="text-xs font-medium">{proposal.parameterKey}</div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">
-                            {proposal.policyId}
-                          </div>
-                        </TableCell>
-                        <TableCell className="py-2.5 text-xs text-muted-foreground">
-                          {proposal.serviceOrTable || "General config"}
-                        </TableCell>
-                        <TableCell className="py-2.5 text-xs tabular-nums text-muted-foreground">
-                          {`${proposal.currentValue}${unitSuffix}`}
-                        </TableCell>
-                        <TableCell className="py-2.5 text-xs font-medium tabular-nums">
-                          {`${proposal.proposedValue}${unitSuffix}`}
-                        </TableCell>
-                        <TableCell className="py-2.5">
-                          <StatusBadge status={proposal.status} />
-                        </TableCell>
-                        <TableCell className="py-2.5 text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            {canEditCirculars &&
-                            (proposal.status === "pending_submission" ||
-                              proposal.status === "rejected") ? (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => openAction(proposal, "submit")}
-                              >
-                                <SendIcon className="size-3" aria-hidden="true" />
-                                <span>Submit</span>
-                              </Button>
-                            ) : null}
-                            {canReviewProposals && proposal.status === "pending_review" ? (
-                              <>
-                                <Button size="sm" onClick={() => openAction(proposal, "approve")}>
-                                  <CheckIcon className="size-3" aria-hidden="true" />
-                                  <span>Approve</span>
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => openAction(proposal, "reject")}
-                                >
-                                  <XIcon className="size-3" aria-hidden="true" />
-                                  <span>Reject</span>
-                                </Button>
-                              </>
-                            ) : null}
-                            {canEditCirculars && proposal.status === "approved" ? (
-                              <Button size="sm" onClick={() => openAction(proposal, "apply")}>
-                                <CheckIcon className="size-3" aria-hidden="true" />
-                                <span>Mark applied</span>
-                              </Button>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          <Card size="sm" className="rounded-xl shadow-none">
+            <CardContent className="grid gap-3.5">
+              {report.summary ? (
+                <p className="text-sm leading-relaxed text-foreground">{report.summary}</p>
+              ) : null}
 
-      {report.parameterChanges.length > 0 ? (
-        <Card className="rounded-xl shadow-none">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium">Observed code value updates</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div
-              tabIndex={0}
-              role="region"
-              aria-label="Observed code updates table"
-              className="overflow-x-auto rounded-md border border-border"
-            >
-              <Table>
-                <TableCaption className="sr-only">
-                  Observed parameter and rule updates in connected repositories
-                </TableCaption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col" className="h-9 text-xs">
-                      File
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Parameter
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Previous
-                    </TableHead>
-                    <TableHead scope="col" className="h-9 text-xs">
-                      Updated
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
-                  {report.parameterChanges.map((change, idx) => (
-                    <TableRow key={`${change.repository}-${change.filePath}-${idx}`}>
-                      <TableCell className="py-2.5 text-xs text-muted-foreground">
-                        {change.filePath}
-                      </TableCell>
-                      <TableCell className="py-2.5 text-xs font-medium">
-                        {change.parameterOrRule}
-                      </TableCell>
-                      <TableCell className="py-2.5 text-xs tabular-nums text-muted-foreground">
-                        {change.previousValue}
-                      </TableCell>
-                      <TableCell className="py-2.5 text-xs font-medium tabular-nums">
-                        {change.newValue}
-                      </TableCell>
-                    </TableRow>
+              {report.clauseReferences.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+                    Clauses
+                  </span>
+                  {report.clauseReferences.map((clauseId) => (
+                    <Badge
+                      key={clauseId}
+                      variant="secondary"
+                      className="rounded-md font-mono text-[11px]"
+                    >
+                      {clauseId}
+                    </Badge>
                   ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      ) : null}
-
-      <Dialog
-        open={Boolean(selectedProposal)}
-        onOpenChange={(open) => {
-          if (!open) {
-            setSelectedProposal(null);
-          }
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-base font-semibold tracking-tight">
-              {activeCopy.title}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              {activeCopy.description}
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedProposal ? (
-            <div className="grid gap-4">
-              <div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-lg border border-border bg-muted/30 p-3 text-xs">
-                <span className="text-muted-foreground">Parameter</span>
-                <span className="font-mono font-medium">{selectedProposal.parameterKey}</span>
-                <span className="text-muted-foreground">Current</span>
-                <span className="font-mono tabular-nums">
-                  {selectedProposal.currentValue}
-                  {selectedProposal.unit ? ` ${selectedProposal.unit}` : ""}
-                </span>
-                {actionMode !== "submit" ? (
-                  <>
-                    <span className="text-muted-foreground">Proposed</span>
-                    <span className="font-mono font-medium tabular-nums">
-                      {selectedProposal.proposedValue}
-                      {selectedProposal.unit ? ` ${selectedProposal.unit}` : ""}
-                    </span>
-                  </>
-                ) : null}
-              </div>
-
-              {actionMode === "submit" ? (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="maker-proposed-value">Proposed value</Label>
-                  <Input
-                    id="maker-proposed-value"
-                    className="font-mono text-xs"
-                    value={proposedValue}
-                    onChange={(event) => setProposedValue(event.target.value)}
-                  />
                 </div>
               ) : null}
 
-              <div className="grid gap-1.5">
-                <Label htmlFor="proposal-note">Review note</Label>
-                <Textarea
-                  id="proposal-note"
-                  rows={3}
-                  placeholder="Optional audit note"
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              </div>
+              {report.impactAnalysis ? (
+                <div className="space-y-1.5 border-t border-border pt-3.5">
+                  <p className="text-[11px] font-medium uppercase tracking-widest text-muted-foreground">
+                    Impact assessment
+                  </p>
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
+                    {report.impactAnalysis}
+                  </p>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        </section>
+      ) : null}
 
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setSelectedProposal(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  disabled={actionMutation.isPending}
-                  variant={actionMode === "reject" ? "destructive" : "default"}
-                  onClick={() => actionMutation.mutate()}
-                >
-                  {actionMutation.isPending ? (
-                    <>
-                      <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-                      <span>{activeCopy.pendingLabel}</span>
-                    </>
-                  ) : (
-                    activeCopy.submitLabel
-                  )}
-                </Button>
-              </DialogFooter>
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+      <ObligationMappingsSection mappings={report.obligationMappings} />
+
+      <section aria-labelledby="parameter-proposals-heading" className="grid gap-2.5">
+        <SectionHeader
+          id="parameter-proposals-heading"
+          icon={SlidersHorizontalIcon}
+          title="DB parameter proposals"
+          badge={
+            <Badge variant="outline" className="rounded-md text-[11px] tabular-nums">
+              {report.parameterProposals.length}
+            </Badge>
+          }
+          subtitle="Submitted by analysts and approved by reviewers for authorized banking database updates."
+        />
+
+        {report.parameterProposals.length === 0 ? (
+          <SectionEmptyCard
+            icon={<CheckCircle2Icon className="size-4 text-muted-foreground" aria-hidden="true" />}
+            title="No database parameter changes required"
+            description={
+              report.changeScope === "code_only"
+                ? "All obligations for this circular are addressed in repository code pull requests."
+                : "No configurable database parameters were flagged during policy mapping."
+            }
+          />
+        ) : (
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label="Parameter proposals table"
+            className="overflow-x-auto rounded-xl border border-border bg-card"
+          >
+            <Table>
+              <TableCaption className="sr-only">DB parameter change proposals</TableCaption>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col" className="h-9 px-4 text-xs">
+                    Policy and key
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 px-4 text-xs">
+                    System or table
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 px-4 text-xs">
+                    Value change
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 px-4 text-xs">
+                    Status
+                  </TableHead>
+                  <TableHead scope="col" className="h-9 px-4 text-right text-xs">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {report.parameterProposals.map((proposal) => {
+                  const unitSuffix = proposal.unit ? ` ${proposal.unit}` : "";
+                  const provenance = [
+                    proposal.clauseId ? `Clause ${proposal.clauseId}` : "",
+                    proposal.bankPolicyRef || proposal.policyId,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+
+                  return (
+                    <TableRow key={proposal.proposalId}>
+                      <TableCell className="px-4 py-3 align-top">
+                        <div className="font-mono text-xs font-medium text-foreground">
+                          {proposal.parameterKey}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">{provenance}</div>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 align-top font-mono text-[11px] text-muted-foreground">
+                        {proposal.serviceOrTable || "General config"}
+                      </TableCell>
+                      <TableCell className="px-4 py-3 align-top text-xs tabular-nums whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="text-muted-foreground">
+                            {`${proposal.currentValue}${unitSuffix}`}
+                          </span>
+                          <ArrowRightIcon
+                            className="size-3 shrink-0 text-muted-foreground/70"
+                            aria-hidden="true"
+                          />
+                          <span className="font-semibold text-foreground">
+                            {`${proposal.proposedValue}${unitSuffix}`}
+                          </span>
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 align-top">
+                        <StatusBadge status={proposal.status} />
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right align-top">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          {canEditCirculars &&
+                          (proposal.status === "pending_submission" ||
+                            proposal.status === "rejected") ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setDialogState({ proposal, mode: "submit" })}
+                            >
+                              <SendIcon className="size-3" aria-hidden="true" />
+                              <span>Submit</span>
+                            </Button>
+                          ) : null}
+                          {canReviewProposals && proposal.status === "pending_review" ? (
+                            <>
+                              <Button
+                                size="sm"
+                                onClick={() => setDialogState({ proposal, mode: "approve" })}
+                              >
+                                <CheckIcon className="size-3" aria-hidden="true" />
+                                <span>Approve</span>
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setDialogState({ proposal, mode: "reject" })}
+                              >
+                                <XIcon className="size-3" aria-hidden="true" />
+                                <span>Reject</span>
+                              </Button>
+                            </>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="px-2 text-xs text-muted-foreground hover:text-foreground"
+                            aria-label={`Inspect ${proposal.parameterKey} details`}
+                            onClick={() => setDialogState({ proposal, mode: "details" })}
+                          >
+                            <InfoIcon className="size-3.5" aria-hidden="true" />
+                            <span>Details</span>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </section>
+
+      <ParameterProposalDialog
+        circularId={circularId}
+        proposal={dialogState?.proposal ?? null}
+        mode={dialogState?.mode ?? "details"}
+        onClose={() => setDialogState(null)}
+      />
     </>
   );
 }

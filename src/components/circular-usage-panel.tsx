@@ -1,12 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCwIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ReceiptIcon } from "lucide-react";
+import { SectionHeader, SectionRefreshButton } from "@/components/circular-section";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useApi } from "@/hooks/use-api";
 import { formatDuration, formatTokens, formatUsd, getSafeErrorMessage } from "@/lib/format";
+import { type CircularStatus, isActiveCircularStatus } from "@/lib/validations/circular";
 
-export function CircularUsagePanel({ circularId }: { circularId: string }) {
+export function CircularUsagePanel({
+  circularId,
+  circularStatus,
+  liveStage,
+}: {
+  circularId: string;
+  circularStatus?: CircularStatus;
+  liveStage?: string | null;
+}) {
   const api = useApi();
 
   const {
@@ -20,87 +29,76 @@ export function CircularUsagePanel({ circularId }: { circularId: string }) {
     queryKey: ["circulars", "usage", circularId],
     queryFn: () => api.getCircularUsage(circularId),
     enabled: Boolean(circularId),
+    refetchInterval: () => {
+      if (Boolean(liveStage) || (circularStatus && isActiveCircularStatus(circularStatus))) {
+        return 10_000;
+      }
+      return false;
+    },
   });
 
+  const metrics = usage
+    ? [
+        {
+          label: "Total cost",
+          value: formatUsd(usage.totalCostUsd),
+          detail:
+            usage.outstandingCostUsd > 0
+              ? `${formatUsd(usage.outstandingCostUsd)} unpaid`
+              : "All settled",
+        },
+        {
+          label: "Compute",
+          value: formatUsd(usage.ec2.computeCostUsd),
+          detail: `${formatDuration(usage.ec2.totalComputeSeconds)} active (${formatDuration(usage.ec2.totalBillableSeconds)} billed)`,
+        },
+        {
+          label: "Storage",
+          value: formatUsd(usage.ec2.ebsCostUsd),
+          detail: `Settled: ${formatUsd(usage.settledCostUsd)}`,
+        },
+        {
+          label: "AI usage",
+          value: formatUsd(usage.ai.totalAiCostUsd),
+          detail: `${formatTokens(usage.ai.totalTokens)} tokens`,
+        },
+      ]
+    : [];
+
   return (
-    <Card className="rounded-xl shadow-none">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="text-sm font-medium">Usage &amp; cost summary</CardTitle>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-7 px-2 text-xs"
-          disabled={isFetching}
-          onClick={() => {
-            void refetch();
-          }}
-        >
-          <RefreshCwIcon
-            className={`size-3.5 ${isFetching ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          <span>Refresh</span>
-        </Button>
-      </CardHeader>
+    <section aria-labelledby="usage-summary-heading" className="grid gap-2.5">
+      <SectionHeader
+        id="usage-summary-heading"
+        icon={ReceiptIcon}
+        title="Usage & cost summary"
+        action={<SectionRefreshButton isFetching={isFetching} onRefresh={() => void refetch()} />}
+      />
 
-      <CardContent>
-        {isLoading ? (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, index) => (
-              <Skeleton key={index} className="h-16 w-full rounded-lg" />
-            ))}
-          </div>
-        ) : isError || !usage ? (
-          <p className="py-4 text-xs text-destructive">
+      {isLoading ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-20 w-full rounded-xl border border-border" />
+          ))}
+        </div>
+      ) : isError || !usage ? (
+        <Card className="rounded-xl shadow-none">
+          <CardContent className="py-6 text-center text-xs text-destructive">
             {getSafeErrorMessage(error, "Could not load usage summary for this circular.")}
-          </p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-lg border border-border bg-muted/20 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Total cost</p>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
-                {formatUsd(usage.totalCostUsd)}
-              </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {metrics.map((metric) => (
+            <div key={metric.label} className="rounded-xl border border-border bg-card p-4">
+              <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
+              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">{metric.value}</p>
               <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {usage.outstandingCostUsd > 0
-                  ? `${formatUsd(usage.outstandingCostUsd)} unpaid`
-                  : "All settled"}
+                {metric.detail}
               </p>
             </div>
-
-            <div className="rounded-lg border border-border bg-muted/20 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Compute</p>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
-                {formatUsd(usage.ec2.computeCostUsd)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {formatDuration(usage.ec2.totalComputeSeconds)} active (
-                {formatDuration(usage.ec2.totalBillableSeconds)} billed)
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-border bg-muted/20 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">Storage</p>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
-                {formatUsd(usage.ec2.ebsCostUsd)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                Settled: {formatUsd(usage.settledCostUsd)}
-              </p>
-            </div>
-
-            <div className="rounded-lg border border-border bg-muted/20 p-3">
-              <p className="text-[11px] font-medium text-muted-foreground">AI usage</p>
-              <p className="mt-1 text-lg font-bold tracking-tight tabular-nums">
-                {formatUsd(usage.ai.totalAiCostUsd)}
-              </p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
-                {formatTokens(usage.ai.totalTokens)} tokens
-              </p>
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
