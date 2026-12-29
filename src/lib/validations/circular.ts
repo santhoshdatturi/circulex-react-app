@@ -93,6 +93,8 @@ export const circularSchema = z
     failed_at: z.string().nullable().optional(),
     live_stage: z.string().nullable().optional(),
     live_stage_detail: z.string().nullable().optional(),
+    report_available: z.boolean().default(false),
+    implementation_spec_available: z.boolean().default(false),
     temporal_workflow_id: z.string().nullable(),
     repositories: z.array(circularRepositorySchema).default([]),
     created_at: z.string(),
@@ -115,6 +117,8 @@ export const circularSchema = z
     failedAt: raw.failed_at ?? null,
     liveStage: raw.live_stage ?? null,
     liveStageDetail: raw.live_stage_detail ?? null,
+    reportAvailable: raw.report_available,
+    implementationSpecAvailable: raw.implementation_spec_available,
     temporalWorkflowId: raw.temporal_workflow_id,
     repositories: raw.repositories,
     createdAt: raw.created_at,
@@ -202,6 +206,25 @@ export const obligationMappingSchema = z
   }));
 export type ObligationMapping = z.infer<typeof obligationMappingSchema>;
 
+export const reportPullRequestSchema = z
+  .object({
+    repository_id: z.string(),
+    repository_full_name: z.string().default(""),
+    branch_name: z.string().nullable().optional(),
+    pr_number: z.number().nullable().optional(),
+    pr_url: z.string(),
+    status: circularRepoStatusSchema,
+  })
+  .transform((raw) => ({
+    repositoryId: raw.repository_id,
+    repositoryFullName: raw.repository_full_name,
+    branchName: raw.branch_name ?? null,
+    prNumber: raw.pr_number ?? null,
+    prUrl: raw.pr_url,
+    status: raw.status,
+  }));
+export type ReportPullRequest = z.infer<typeof reportPullRequestSchema>;
+
 export const complianceReportSchema = z
   .object({
     circular_id: z.string(),
@@ -212,6 +235,7 @@ export const complianceReportSchema = z
     clause_references: z.array(z.string()).default([]),
     obligation_mappings: z.array(obligationMappingSchema).default([]),
     parameter_proposals: z.array(parameterProposalSchema).default([]),
+    pull_requests: z.array(reportPullRequestSchema).default([]),
   })
   .transform((raw) => ({
     circularId: raw.circular_id,
@@ -222,5 +246,6 @@ export const complianceReportSchema = z
     clauseReferences: raw.clause_references,
     obligationMappings: raw.obligation_mappings,
     parameterProposals: raw.parameter_proposals,
+    pullRequests: raw.pull_requests,
   }));
 export type ComplianceReport = z.infer<typeof complianceReportSchema>;

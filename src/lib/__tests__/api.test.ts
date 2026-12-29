@@ -466,4 +466,20 @@ describe("createApiClient network and storage errors", () => {
     expect("parameterChanges" in report).toBe(false);
     expect("verificationResults" in report).toBe(false);
   });
+
+  it("fetches raw markdown implementation spec via api client", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("# Regulatory Compliance Implementation Task\n\n- **4.1**: Update cap", {
+          status: 200,
+          headers: { "Content-Type": "text/markdown; charset=utf-8" },
+        }),
+      ),
+    );
+
+    const api = createApiClient(async () => "tok-1");
+    const spec = await api.getCircularImplementationSpec("circ-1");
+    expect(spec).toContain("Update cap");
+  });
 });

@@ -19,6 +19,7 @@ import { AppShell } from "@/components/app-shell";
 import { SectionEmptyCard, SectionHeader } from "@/components/circular-section";
 import { CircularUsagePanel } from "@/components/circular-usage-panel";
 import { ComplianceReportPanel } from "@/components/compliance-report-panel";
+import { ImplementationSpecPanel } from "@/components/implementation-spec-panel";
 import { StatusBadge } from "@/components/status-badge";
 import {
   AlertDialog,
@@ -173,6 +174,9 @@ export function CircularDetailPage() {
     if (statusChanged) {
       void queryClient.invalidateQueries({ queryKey: ["circulars"], exact: true });
       void queryClient.invalidateQueries({ queryKey: ["circulars", "report", circularId] });
+      void queryClient.invalidateQueries({
+        queryKey: ["circulars", "implementation-spec", circularId],
+      });
     }
     void queryClient.invalidateQueries({ queryKey: ["circulars", "usage", circularId] });
 
@@ -240,6 +244,9 @@ export function CircularDetailPage() {
       onRefresh={() => {
         void refetch();
         void queryClient.invalidateQueries({ queryKey: ["circulars", "report", circularId] });
+        void queryClient.invalidateQueries({
+          queryKey: ["circulars", "implementation-plan", circularId],
+        });
         void queryClient.invalidateQueries({ queryKey: ["circulars", "usage", circularId] });
         void queryClient.invalidateQueries({ queryKey: ["github", "repositories"] });
       }}
@@ -476,6 +483,12 @@ export function CircularDetailPage() {
           </section>
 
           <ComplianceReportPanel circularId={circularId} circularStatus={circular.status} />
+
+          <ImplementationSpecPanel
+            circularId={circularId}
+            circularStatus={circular.status}
+            hasRepositories={circular.repositories.length > 0}
+          />
 
           <CircularUsagePanel
             circularId={circularId}

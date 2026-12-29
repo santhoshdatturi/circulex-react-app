@@ -71,10 +71,7 @@ const errorEnvelopeSchema = z.object({
 export type TokenGetter = () => Promise<string | null>;
 
 export function createApiClient(getToken: TokenGetter) {
-  async function request<T>(
-    path: string,
-    options: RequestInit & { schema?: z.ZodType<T> } = {},
-  ): Promise<T> {
+  async function fetchOk(path: string, options: RequestInit = {}): Promise<Response> {
     const token = await getToken();
     const headers = new Headers(options.headers);
     if (token) {
@@ -113,6 +110,15 @@ export function createApiClient(getToken: TokenGetter) {
       throw new ApiError(safeMessage, code, response.status);
     }
 
+    return response;
+  }
+
+  async function request<T>(
+    path: string,
+    options: RequestInit & { schema?: z.ZodType<T> } = {},
+  ): Promise<T> {
+    const response = await fetchOk(path, options);
+
     if (response.status === 204) {
       return undefined as T;
     }
@@ -122,6 +128,11 @@ export function createApiClient(getToken: TokenGetter) {
       return options.schema.parse(data);
     }
     return data as T;
+  }
+
+  async function requestText(path: string): Promise<string> {
+    const response = await fetchOk(path);
+    return response.text();
   }
 
   return {
@@ -225,6 +236,10 @@ export function createApiClient(getToken: TokenGetter) {
       return request(`/circulars/${circularId}/report`, {
         schema: complianceReportSchema,
       });
+    },
+
+    getCircularImplementationSpec(circularId: string): Promise<string> {
+      return requestText(`/circulars/${circularId}/implementation-spec`);
     },
 
     submitParameterProposal(
