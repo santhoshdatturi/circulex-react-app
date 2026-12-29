@@ -69,6 +69,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
   const [fileError, setFileError] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState("");
   const [urlError, setUrlError] = useState<string | null>(null);
+  const [targetError, setTargetError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -77,6 +78,14 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
     queryFn: () => api.listConnectedRepositories(),
     enabled: open,
   });
+
+  const { data: mcpServers = [], isLoading: mcpLoading } = useQuery({
+    queryKey: ["mcp-servers"],
+    queryFn: () => api.listMcpServers(),
+    enabled: open,
+  });
+
+  const hasActiveMcp = mcpServers.some((server) => server.isActive);
 
   const form = useForm<CircularFormValues>({
     resolver: zodResolver(dialogFormSchema),
@@ -200,6 +209,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
     setFileError(null);
     setSourceUrl("");
     setUrlError(null);
+    setTargetError(null);
     setSubmitError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -210,6 +220,12 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
     setSubmitError(null);
     setFileError(null);
     setUrlError(null);
+    setTargetError(null);
+
+    if (!reposLoading && !mcpLoading && !hasActiveMcp && values.repositoryIds.length === 0) {
+      setTargetError("Select at least one repository or connect an active MCP server.");
+      return;
+    }
 
     if (mode === "file") {
       if (!values.title.trim()) {
@@ -300,8 +316,8 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
             Upload regulatory circular
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Upload your regulatory circular and select which connected bank repositories are in
-            scope.
+            Upload a regulatory circular and select target repositories or connect an active MCP
+            server.
           </DialogDescription>
         </DialogHeader>
 
@@ -309,7 +325,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
           {submitError ? (
             <Alert variant="destructive">
               <CircleAlertIcon className="size-4" aria-hidden="true" />
-              <AlertTitle>Upload failed</AlertTitle>
+              <AlertTitle>{mode === "url" ? "URL submission failed" : "Upload failed"}</AlertTitle>
               <AlertDescription>{submitError}</AlertDescription>
             </Alert>
           ) : null}
@@ -324,6 +340,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
               setSubmitError(null);
               setFileError(null);
               setUrlError(null);
+              setTargetError(null);
               form.clearErrors("title");
             }}
           >
@@ -526,16 +543,20 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
 
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between">
-              <Label>Target repositories</Label>
+              <Label required={!hasActiveMcp}>Target repositories</Label>
               <span className="font-mono text-[11px] text-muted-foreground">
-                Optional multi-repo scope
+                {hasActiveMcp
+                  ? "Optional (active MCP server connected)"
+                  : "Required unless an active MCP server is connected"}
               </span>
             </div>
             {reposLoading ? (
               <p className="text-xs text-muted-foreground">Loading repositories</p>
             ) : repositories.length === 0 ? (
               <p className="rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                No repositories installed yet. You can still upload and assign repositories later.
+                {hasActiveMcp
+                  ? "No repositories installed. Analysis will run against your active MCP server(s)."
+                  : "No repositories installed and no active MCP server connected."}
               </p>
             ) : (
               <Controller
@@ -558,6 +579,8 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
                                 checked={checked}
                                 disabled={isSubmitting}
                                 onCheckedChange={(next) => {
+                                  setTargetError(null);
+                                  setSubmitError(null);
                                   if (next === true) {
                                     field.onChange([...field.value, repo.id]);
                                   } else {
@@ -582,6 +605,7 @@ export function UploadCircularDialog({ open, onOpenChange, onCreated }: UploadCi
                 )}
               />
             )}
+            {targetError ? <p className="text-xs text-destructive">{targetError}</p> : null}
           </div>
 
           <DialogFooter className="gap-2">

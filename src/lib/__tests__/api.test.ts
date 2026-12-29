@@ -227,6 +227,9 @@ describe("createApiClient network and storage errors", () => {
     expect(resolveSafeErrorMessage(AppErrorCode.MCP_AUTH_FAILED)).toBe(
       ERROR_MESSAGES[AppErrorCode.MCP_AUTH_FAILED],
     );
+    expect(resolveSafeErrorMessage(AppErrorCode.CIRCULAR_TARGETS_REQUIRED)).toBe(
+      ERROR_MESSAGES[AppErrorCode.CIRCULAR_TARGETS_REQUIRED],
+    );
 
     vi.stubGlobal(
       "fetch",

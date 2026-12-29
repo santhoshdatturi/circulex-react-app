@@ -11,6 +11,7 @@ export const AppErrorCode = {
   CONFLICT: "conflict",
   FILENAME_REQUIRED: "filename_required",
   INVALID_FILE_STATE: "invalid_file_state",
+  CIRCULAR_TARGETS_REQUIRED: "circular_targets_required",
 
   // Resources
   NOT_FOUND: "not_found",
@@ -65,6 +66,8 @@ export const ERROR_MESSAGES: Record<KnownAppErrorCode, string> = {
   [AppErrorCode.FILENAME_REQUIRED]: "Please choose a valid file before uploading.",
   [AppErrorCode.INVALID_FILE_STATE]:
     "This uploaded file is unavailable or has already been linked.",
+  [AppErrorCode.CIRCULAR_TARGETS_REQUIRED]:
+    "Select at least one repository or connect an active MCP server.",
 
   [AppErrorCode.NOT_FOUND]: "The requested item could not be found.",
   [AppErrorCode.TEAM_NOT_FOUND]: "Your active team workspace could not be found.",
