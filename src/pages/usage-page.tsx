@@ -1,7 +1,10 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  BotIcon,
   CheckCircle2Icon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CpuIcon,
   HardDriveIcon,
   Loader2Icon,
@@ -12,6 +15,7 @@ import {
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { AppShell } from "@/components/app-shell";
+import { CircularUsageBreakdownContent } from "@/components/circular-usage-panel";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +47,39 @@ import { formatTokens, formatUsd, getSafeErrorMessage } from "@/lib/format";
 
 type CircularBillingFilter = "all" | "outstanding" | "deleted";
 
+function subtractUsd(total: number, part: number): number {
+  return Math.max(0, Math.round((total - part) * 1_000_000) / 1_000_000);
+}
+
+function ExpandedCircularUsage({ circularId }: { circularId: string }) {
+  const api = useApi();
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ["circulars", "usage", circularId],
+    queryFn: () => api.getCircularUsage(circularId),
+    enabled: Boolean(circularId),
+  });
+
+  if (isLoading) {
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} className="h-20 w-full rounded-xl border border-border" />
+        ))}
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <p className="py-3 text-center text-xs text-destructive">
+        {getSafeErrorMessage(error, "Could not load detailed circular usage.")}
+      </p>
+    );
+  }
+
+  return <CircularUsageBreakdownContent usage={data} />;
+}
+
 export function UsagePage() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -51,6 +88,7 @@ export function UsagePage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<CircularBillingFilter>("all");
   const [settleOpen, setSettleOpen] = useState(false);
+  const [expandedCircularId, setExpandedCircularId] = useState<string | null>(null);
 
   const {
     data: summary,
@@ -69,8 +107,14 @@ export function UsagePage() {
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: ["usage"] });
       setSettleOpen(false);
+      const a2aSuffix =
+        result.settledA2aEvents > 0 ? ` (including ${result.settledA2aEvents} A2A)` : "";
+      const remainingSuffix =
+        result.remainingOutstandingCostUsd > 0
+          ? ` Remaining outstanding: ${formatUsd(result.remainingOutstandingCostUsd)}.`
+          : "";
       toast.success(
-        `Settled ${formatUsd(result.settledAmountUsd)} across ${result.settledIntervals} compute intervals, ${result.settledSandboxes} sandboxes, and ${result.settledAiEvents} AI events.`,
+        `Settled ${formatUsd(result.settledAmountUsd)} across ${result.settledIntervals} compute intervals, ${result.settledSandboxes} sandboxes, and ${result.settledAiEvents} AI events${a2aSuffix}.${remainingSuffix}`,
       );
     },
     onError: (err) => {
@@ -99,6 +143,9 @@ export function UsagePage() {
   }, [summary, searchQuery, filter]);
 
   const ec2TotalCost = summary ? summary.ec2ComputeCostUsd + summary.ebsCostUsd : 0;
+  const circularAiCost = summary ? subtractUsd(summary.aiCostUsd, summary.a2aAiCostUsd) : 0;
+  const circularTokens = summary ? Math.max(0, summary.totalTokens - summary.a2aTokens) : 0;
+  const hasA2aUsage = Boolean(summary && (summary.a2aAiCostUsd > 0 || summary.a2aTokens > 0));
 
   return (
     <AppShell
@@ -120,8 +167,8 @@ export function UsagePage() {
         <div className="flex flex-col gap-1">
           <h1 className="font-sans text-xl font-bold tracking-tight">Usage & Billing</h1>
           <p className="text-xs text-muted-foreground">
-            Track team-wide EC2 sandbox compute, EBS storage, and AI model token costs across active
-            and retained circulars.
+            Track team-wide EC2 sandbox compute, EBS storage, circular AI, and A2A agent token costs
+            across active and retained circulars.
           </p>
         </div>
 
@@ -219,12 +266,48 @@ export function UsagePage() {
                   <div className="text-2xl font-bold tracking-tight tabular-nums">
                     {formatUsd(summary.aiCostUsd)}
                   </div>
-                  <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
-                    {formatTokens(summary.totalTokens)} total tokens
+                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    <span>Circulars {formatUsd(circularAiCost)}</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <BotIcon className="size-3" aria-hidden="true" />
+                      A2A {formatUsd(summary.a2aAiCostUsd)}
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                    {formatTokens(summary.totalTokens)} total tokens ({formatTokens(circularTokens)}{" "}
+                    circulars • {formatTokens(summary.a2aTokens)} A2A)
                   </p>
                 </CardContent>
               </Card>
             </div>
+
+            {hasA2aUsage ? (
+              <Card className="rounded-xl shadow-none">
+                <CardContent className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex size-8 items-center justify-center rounded-lg border border-border bg-muted/40">
+                      <BotIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-foreground">A2A agent routing</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Team-level natural-language routing calls (included in total spend and
+                        settlement)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs tabular-nums">
+                    <span className="text-muted-foreground">
+                      {formatTokens(summary.a2aTokens)} tokens
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {formatUsd(summary.a2aAiCostUsd)}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : null}
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <Tabs
@@ -289,6 +372,9 @@ export function UsagePage() {
                       </TableCaption>
                       <TableHeader>
                         <TableRow className="hover:bg-transparent">
+                          <TableHead scope="col" className="h-9 w-8 px-2 text-xs">
+                            <span className="sr-only">Expand circular breakdown</span>
+                          </TableHead>
                           <TableHead scope="col" className="h-9 text-xs">
                             Circular
                           </TableHead>
@@ -308,63 +394,101 @@ export function UsagePage() {
                             Total
                           </TableHead>
                           <TableHead scope="col" className="h-9 text-right text-xs">
+                            Settled
+                          </TableHead>
+                          <TableHead scope="col" className="h-9 text-right text-xs">
                             Outstanding
                           </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="[&_tr:last-child]:border-b [&_tr:last-child]:border-border">
-                        {filteredCirculars.map((item) => (
-                          <TableRow key={item.circularId}>
-                            <TableCell className="py-2.5">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {item.circularDeleted ? (
-                                  <span className="text-xs font-medium text-muted-foreground">
-                                    {item.circularTitle || "Deleted circular"}
-                                  </span>
-                                ) : (
-                                  <Link
-                                    to={`/circulars/${item.circularId}`}
-                                    className="text-xs font-medium text-foreground hover:underline"
+                        {filteredCirculars.map((item) => {
+                          const isExpanded = expandedCircularId === item.circularId;
+                          return (
+                            <Fragment key={item.circularId}>
+                              <TableRow>
+                                <TableCell className="w-8 px-2 py-2.5">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-xs"
+                                    aria-expanded={isExpanded}
+                                    aria-label={`${isExpanded ? "Collapse" : "Expand"} usage breakdown for ${item.circularTitle || item.circularId}`}
+                                    onClick={() =>
+                                      setExpandedCircularId((prev) =>
+                                        prev === item.circularId ? null : item.circularId,
+                                      )
+                                    }
                                   >
-                                    {item.circularTitle || item.circularId}
-                                  </Link>
-                                )}
-                                {item.circularDeleted ? (
-                                  <Badge
-                                    variant="outline"
-                                    className="rounded-md text-[10px] text-muted-foreground"
-                                  >
-                                    Deleted
-                                  </Badge>
-                                ) : null}
-                              </div>
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">
-                              {formatUsd(item.ec2ComputeCostUsd)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">
-                              {formatUsd(item.ebsCostUsd)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">
-                              {formatUsd(item.aiCostUsd)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums text-muted-foreground">
-                              {formatTokens(item.totalTokens)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs font-medium tabular-nums">
-                              {formatUsd(item.totalCostUsd)}
-                            </TableCell>
-                            <TableCell className="py-2.5 text-right text-xs tabular-nums">
-                              {item.outstandingCostUsd > 0 ? (
-                                <span className="font-medium text-foreground">
-                                  {formatUsd(item.outstandingCostUsd)}
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground">Settled</span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        ))}
+                                    {isExpanded ? (
+                                      <ChevronDownIcon className="size-3.5" aria-hidden="true" />
+                                    ) : (
+                                      <ChevronRightIcon className="size-3.5" aria-hidden="true" />
+                                    )}
+                                  </Button>
+                                </TableCell>
+                                <TableCell className="py-2.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    {item.circularDeleted ? (
+                                      <span className="text-xs font-medium text-muted-foreground">
+                                        {item.circularTitle || "Deleted circular"}
+                                      </span>
+                                    ) : (
+                                      <Link
+                                        to={`/circulars/${item.circularId}`}
+                                        className="text-xs font-medium text-foreground hover:underline"
+                                      >
+                                        {item.circularTitle || item.circularId}
+                                      </Link>
+                                    )}
+                                    {item.circularDeleted ? (
+                                      <Badge
+                                        variant="outline"
+                                        className="rounded-md text-[10px] text-muted-foreground"
+                                      >
+                                        Deleted
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums">
+                                  {formatUsd(item.ec2ComputeCostUsd)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums">
+                                  {formatUsd(item.ebsCostUsd)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums">
+                                  {formatUsd(item.aiCostUsd)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums text-muted-foreground">
+                                  {formatTokens(item.totalTokens)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs font-medium tabular-nums">
+                                  {formatUsd(item.totalCostUsd)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums text-muted-foreground">
+                                  {formatUsd(item.settledCostUsd)}
+                                </TableCell>
+                                <TableCell className="py-2.5 text-right text-xs tabular-nums">
+                                  {item.outstandingCostUsd > 0 ? (
+                                    <span className="font-medium text-foreground">
+                                      {formatUsd(item.outstandingCostUsd)}
+                                    </span>
+                                  ) : (
+                                    <span className="text-muted-foreground">Settled</span>
+                                  )}
+                                </TableCell>
+                              </TableRow>
+                              {isExpanded ? (
+                                <TableRow className="bg-muted/20 hover:bg-muted/20">
+                                  <TableCell colSpan={9} className="p-3">
+                                    <ExpandedCircularUsage circularId={item.circularId} />
+                                  </TableCell>
+                                </TableRow>
+                              ) : null}
+                            </Fragment>
+                          );
+                        })}
                       </TableBody>
                     </Table>
                   </div>
@@ -380,8 +504,8 @@ export function UsagePage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Settle outstanding team bills?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will mark all closed compute intervals, terminated EBS charges, and AI usage
-              events as settled. Currently outstanding:{" "}
+              This will mark all closed compute intervals, terminated EBS charges, circular AI
+              usage, and A2A agent usage events as settled. Currently outstanding:{" "}
               <span className="font-medium text-foreground tabular-nums">
                 {formatUsd(summary?.outstandingCostUsd ?? 0)}
               </span>

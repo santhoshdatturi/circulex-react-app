@@ -282,10 +282,12 @@ describe("createApiClient network and storage errors", () => {
             team_id: "org-1",
             ec2_compute_cost_usd: "1.250000",
             ebs_cost_usd: "0.050000",
-            ai_cost_usd: "0.420000",
-            total_tokens: 15400,
-            total_cost_usd: "1.720000",
-            outstanding_cost_usd: "1.720000",
+            ai_cost_usd: "0.425000",
+            a2a_ai_cost_usd: "0.005000",
+            total_tokens: 15900,
+            a2a_tokens: 500,
+            total_cost_usd: "1.725000",
+            outstanding_cost_usd: "1.725000",
             settled_cost_usd: "0.000000",
             has_outstanding_bills: true,
             circulars: [
@@ -312,8 +314,9 @@ describe("createApiClient network and storage errors", () => {
             team_id: "org-1",
             settled_intervals: 2,
             settled_sandboxes: 1,
-            settled_ai_events: 5,
-            settled_amount_usd: "1.720000",
+            settled_ai_events: 6,
+            settled_a2a_events: 1,
+            settled_amount_usd: "1.725000",
             remaining_outstanding_cost_usd: "0.000000",
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -340,6 +343,28 @@ describe("createApiClient network and storage errors", () => {
               total_tokens: 15400,
               total_ai_cost_usd: "0.420000",
             },
+            agents: [
+              {
+                stage: "interpreter",
+                calls: 2,
+                input_tokens: 4000,
+                output_tokens: 1400,
+                cached_input_tokens: 500,
+                total_tokens: 5400,
+                models_used: ["gpt-4.1-mini"],
+                estimated_cost_usd: "0.120000",
+              },
+              {
+                stage: "coding_goose",
+                calls: 3,
+                input_tokens: 6000,
+                output_tokens: 4000,
+                cached_input_tokens: 1500,
+                total_tokens: 10000,
+                models_used: ["anthropic/claude-sonnet-4"],
+                estimated_cost_usd: "0.300000",
+              },
+            ],
             total_cost_usd: "1.720000",
             outstanding_cost_usd: "0.000000",
             settled_cost_usd: "1.720000",
@@ -352,17 +377,31 @@ describe("createApiClient network and storage errors", () => {
     const api = createApiClient(async () => "token");
 
     const summary = await api.getTeamUsageSummary();
-    expect(summary.totalCostUsd).toBe(1.72);
+    expect(summary.totalCostUsd).toBe(1.725);
+    expect(summary.a2aAiCostUsd).toBe(0.005);
+    expect(summary.a2aTokens).toBe(500);
     expect(summary.hasOutstandingBills).toBe(true);
     expect(summary.circulars[0]?.circularTitle).toBe("RBI KYC Update");
 
     const settled = await api.settleTeamBills();
-    expect(settled.settledAmountUsd).toBe(1.72);
+    expect(settled.settledAmountUsd).toBe(1.725);
     expect(settled.settledIntervals).toBe(2);
+    expect(settled.settledA2aEvents).toBe(1);
 
     const circularUsage = await api.getCircularUsage("circ-1");
     expect(circularUsage.ec2.totalEc2CostUsd).toBe(1.3);
     expect(circularUsage.ai.totalTokens).toBe(15400);
+    expect(circularUsage.agents).toHaveLength(2);
+    expect(circularUsage.agents[0]).toEqual({
+      stage: "interpreter",
+      calls: 2,
+      inputTokens: 4000,
+      outputTokens: 1400,
+      cachedInputTokens: 500,
+      totalTokens: 5400,
+      modelsUsed: ["gpt-4.1-mini"],
+      estimatedCostUsd: 0.12,
+    });
 
     expect(formatUsd(1.72)).toBe("$1.72");
     expect(formatUsd(0.0042)).toBe("$0.0042");
